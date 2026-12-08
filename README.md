@@ -1,291 +1,230 @@
 # terminal-theme-switch
 
-Switch the shared terminal theme between system, dark, and light. Supported:
+One dark / light / system preference for your terminal applications.
 
-- Alacritty
-- Neovim
-- OpenCode
-- WezTerm
-- Yazi
-- Zellij
-- eilmeldung
-- Keypirinha (Windows only)
+Windows: WezTerm, Neovim, Yazi, eilmeldung, OpenCode, Zellij.
+Linux: WezTerm, Neovim, Yazi, eilmeldung, OpenCode, Zellij.
 
-Authors: DeepSeek-V4.1-Flash🧙‍♂️, scillidan🤡
+Formerly a single 500-line script that exposed eleven subcommands and had ~12
+launchers plus two Lua integrations parsing its stdout. It is now a small
+package with one entry point, file-based state, and adapters you can delete.
+
+## How it works
+
+`apply` resolves the appearance exactly once, writes the state files, then runs
+every adapter that is enabled and detects its app:
+
+```
+config.toml ──> core.apply() ──> state.json / appearance / state.env / state.cmd
+                     │
+                     └──> adapters: yazi, zellij, eilmeldung (+ any you add)
+```
+
+Nothing is printed. Success is observed through `state.json`, which is why no
+launcher parses a subprocess any more.
+
+| File | Consumer | Contents |
+| --- | --- | --- |
+| `state.json` | tools, humans, `diagnose` | `version, mode, appearance, seq, source, updated_at` |
+| `appearance` | Neovim, WezTerm | one line: `dark` or `light` |
+| `state.env` | bash, sh launchers | `MODE=…`, `APPEARANCE=…`, `SEQ=…` |
+| `state.cmd` | `cmd.exe`, `.cmd` launchers | `set "MODE=…"`, `set "APPEARANCE=…"`, `set "SEQ=…"` |
+
+Paths:
+
+- state: `%LOCALAPPDATA%\terminal-theme-switch` / `$XDG_STATE_HOME/terminal-theme-switch`
+- config: `%APPDATA%\terminal-theme-switch\config.toml` / `$XDG_CONFIG_HOME/terminal-theme-switch/config.toml`
 
 ## Requirements
 
-Requirements: Python 3 on `PATH` (`python3` on Linux, `python` on Windows). The Linux installer also needs a POSIX shell plus the standard `cp` and `ln` commands.
+Python 3.11 or newer. Standard library only (`tomllib` needs 3.11).
 
 ## Install
 
-Windows (Scoop):
-
-```pwsh
-scoop bucket add bash https://github.com/scillidan/scoop-pile
-scoop install bash/terminal-theme-switch
-```
-
-Linux (run from this checkout):
+Linux/macOS shell:
 
 ```sh
-./install.sh
+./install.sh          # copies into ~/.local/share/terminal-theme-switch
+./uninstall.sh        # removes that one directory
 ```
 
-## Usage
+Windows: put the repository (or the release zip) somewhere stable and add
+`bin\` to `PATH`. `bin\terminal-theme-switch.cmd` finds the package next to it.
 
-```sh
-terminal-theme-switch            # print the current mode and appearance
-terminal-theme-switch refresh    # apply the saved mode to every integration
-terminal-theme-switch cycle      # system -> dark -> light -> system
-terminal-theme-switch dark
-terminal-theme-switch light
-terminal-theme-switch system
-terminal-theme-switch path       # print the terminal-theme-switch directory
-terminal-theme-switch yazi       # print a YAZI_CONFIG_HOME overlay for this appearance
-terminal-theme-switch alacritty  # print the stable Alacritty theme import
-terminal-theme-switch eilmeldung # print an eilmeldung config directory for this appearance
-terminal-theme-switch keypirinha # apply the theme to a running Keypirinha (Windows)
-opencode-theme                   # launch OpenCode with the current theme
-yazi-theme                       # launch Yazi with the current theme
-alacritty-theme                  # launch Alacritty with the current theme
-eilmeldung-theme                 # launch eilmeldung with the current theme
-keypirinha-theme                 # launch Keypirinha with the current theme (Windows)
-```
+Nothing writes to an application's own config except the adapters listed below,
+and each of those writes only a file it generated or a single key it owns.
 
-State file: `%LOCALAPPDATA%\terminal-theme-switch\state` on Windows, `$XDG_STATE_HOME/terminal-theme-switch/state` (or
-`~/.local/state/terminal-theme-switch/state`) on Linux. The previous `terminal-theme` directory is still read once as a fallback so an existing saved mode is preserved.
+## Configure
 
-## Setup
-
-Each application keeps its own dark/light choice and theme files. Configure the pair once in that application's config, then start it through the launcher or load the integration. The switcher does not modify application code.
-
-| Application | Windows config | Linux config | Configure |
-| :-: | :-: | :-: | :-: |
-| WezTerm | `%USERPROFILE%\.config\wezterm\wezterm.lua` or `%USERPROFILE%\.wezterm.lua` | `$XDG_CONFIG_HOME/wezterm/wezterm.lua`, `~/.config/wezterm/wezterm.lua`, or `~/.wezterm.lua` | Load `integrations/wezterm.lua`; call `theme.setup(config, { dark = ..., light = ... })` |
-| Alacritty | `%APPDATA%\alacritty\alacritty.toml` | `$XDG_CONFIG_HOME/alacritty/alacritty.toml` or `~/.config/alacritty/alacritty.toml` | Put `terminal-theme-switch.toml` next to the theme files; launch `alacritty-theme` |
-| Yazi | `%APPDATA%\yazi\config\theme.toml` | `$XDG_CONFIG_HOME/yazi/theme.toml` or `~/.config/yazi/theme.toml` | Set `[flavor] dark = ...` and `light = ...`; launch `yazi-theme` |
-| Zellij | `%APPDATA%\Zellij\config\config.kdl` | `$XDG_CONFIG_HOME/zellij/config.kdl` or `~/.config/zellij/config.kdl` | Set `theme_dark`/`theme_light`; add the `integrations/zellij.kdl` keybind |
-| Neovim | `%LOCALAPPDATA%\nvim\lua\config\theme.lua` | `$XDG_CONFIG_HOME/nvim/lua/config/theme.lua` or `~/.config/nvim/lua/config/theme.lua` | Load the integration; call `setup({ dark = ..., light = ... })` |
-| OpenCode | `%USERPROFILE%\.config\opencode\opencode.json` | `$XDG_CONFIG_HOME/opencode/opencode.json` or `~/.config/opencode/opencode.json` | No edit; launch `opencode-theme` |
-| eilmeldung | `%APPDATA%\christo-auer\eilmeldung\config\config.toml` | `$XDG_CONFIG_HOME/eilmeldung/config.toml` or `~/.config/eilmeldung/config.toml` | Add `terminal-theme-switch.toml`; launch `eilmeldung-theme` |
-| Keypirinha | `%SCOOP%\apps\keypirinha\current\portable\Profile\User\keypirinha.ini` | Not available (Windows only) | Add `[terminal-theme-switch]`; launch `keypirinha-theme` |
-
-The paths above are the applications' default locations. This dotfiles setup points most apps at `~/Share/dotfiles/.config` through symlinks or launcher options, and Zellij resolves to `~/.config/zellij/config/config.kdl`; `zellij setup --check` prints the exact file it loads. The Alacritty theme directory is fixed to `~/Share/dotfiles/.config/alacritty/themes`; change `ALACRITTY_THEMES_DIR` in `terminal-theme-switch.py` if your dotfiles live elsewhere.
-
-## Where theme values live
-
-`terminal-theme-switch` stores no palettes and hard-codes no theme names. The dark and light identifiers stay in each application's own configuration, which remains the single source of truth:
-
-- Yazi reads `dark`/`light` from `[flavor]` in its `theme.toml`.
-- Zellij reads `theme_dark`/`theme_light` from its `config.kdl`.
-- OpenCode follows `theme.mode`; it does not need a theme name.
-- Neovim and WezTerm receive the two colorscheme names from the user's config through `setup({ dark = ..., light = ... })`.
-- Alacritty, eilmeldung, and Keypirinha have no native dark/light pair, so they use the small sidecar or section shown below in the same config location.
-
-Theme files stay in the directory the application or this setup expects (for example `~/.config/alacritty/themes` or eilmeldung's `themes` directory). The switcher only writes generated overlays to its state directory (`%LOCALAPPDATA%\terminal-theme-switch` on Windows, `$XDG_STATE_HOME/terminal-theme-switch` or `~/.local/state/terminal-theme-switch` on Linux). This keeps the app as the authority that validates names, leaves the install directory untouched, and means removing the switcher leaves every theme intact.
-
-## Application integrations
-
-### Alacritty
-
-The main config is normally `%APPDATA%\alacritty\alacritty.toml` on Windows and `$XDG_CONFIG_HOME/alacritty/alacritty.toml` or `~/.config/alacritty/alacritty.toml` on Linux. The palette directory is `~/Share/dotfiles/.config/alacritty/themes` in this setup; see the Setup table if your dotfiles live elsewhere.
-
-`terminal-theme-switch alacritty` writes the current WezTerm-compatible palette to a stable runtime file and prints its path:
-
-- Windows: `%LOCALAPPDATA%\terminal-theme-switch\alacritty.toml`
-- Linux: `$XDG_STATE_HOME/terminal-theme-switch/alacritty.toml`, or `~/.local/state/terminal-theme-switch/alacritty.toml`
-
-Import that file from Alacritty without adding a second main config. `alacritty-theme` syncs it and passes it through `--option=general.import=[...]`. Personal wrappers in `Share/scripts/win/alacritty.cmd` and `Share/scripts/arch/alacritty.sh` add the platform config, working directory, and shell. Every `dark`, `light`, `system`, `cycle`, or `refresh` command updates the same file so Alacritty's `live_config_reload` can follow changes.
-
-The source palettes stay in `~/Share/dotfiles/.config/alacritty/themes`. Pick the dark and light files in `themes/terminal-theme-switch.toml`:
+Copy `config.example.toml` to the config path above.
 
 ```toml
-dark = "dark.toml"
-light = "light.toml"
+version = 1
+
+[core]
+mode = "system"            # system | dark | light
+
+[theme]
+dark  = "vanta"
+light = "lauds"
+
+[integrations]
+# [integrations.yazi]
+# enabled = false
+
+[integrations.alacritty]
+enabled = false            # reserved; ported separately
 ```
 
-The files in that directory are generated from the installed WezTerm's `wezterm.color.get_builtin_schemes()` API, so the normal and bright ANSI colors, foreground, background, cursor, and selection colors match WezTerm. Regenerate them with `~/Share/dotfiles/.config/alacritty/themes/export-from-wezterm.lua` if WezTerm's builtin definitions change.
+- `[theme]` is the single source of truth for names. Per-app overrides are
+  optional: `[theme.yazi] dark = "…"`, `[theme.eilmeldung] light = "…"`.
+  Any key you leave out falls back to `[theme]`.
+- An adapter runs only when its section is absent or `enabled = true`, **and**
+  its `detect()` finds the app. Absence of `[integrations.<name>]` means auto.
+- Deleting the config file is safe: the mode falls back to the old state file
+  and theme names to each app's own sidecar. See *Legacy fallbacks* below.
 
-### Bash, OpenCode, and Yazi
+## What each integration reads
 
-The installed launchers replace the `opencode-theme()` and `yazi-theme()` functions previously added to `~/.config/bash/functions.bash`; no shell function or other manual Bash configuration is needed. Start the applications with:
+| App | Mechanism | Written by |
+| --- | --- | --- |
+| Yazi | `YAZI_CONFIG_HOME` → `state/yazi/<appearance>/` | `adapters/yazi.py` |
+| Zellij | `zellij --session … action set-<appearance>-theme` | `adapters/zellij.py` |
+| eilmeldung | `-c state/eilmeldung` (generated config) | `adapters/eilmeldung.py` |
+| Neovim | timer re-reads `appearance` every second | nothing (state only) |
+| WezTerm | reads `appearance` + `state.env` | nothing (state only) |
+| OpenCode | `bin/opencode-theme*` builds `OPENCODE_CLI_CONFIG_CONTENT` from `APPEARANCE` | nothing (state only) |
+| Clink / bash | `source state.env` | nothing (state only) |
+
+Launchers are three lines: read the generated file, export one variable, exec
+the app. No theme logic, no OS probing, no polling in the shell.
+
+## Triggering apply
+
+The single entry point is:
+
+```
+python -m terminal_theme_switch.core apply
+python -m terminal_theme_switch.core apply --appearance dark --source wezterm
+python -m terminal_theme_switch.core cycle
+python -m terminal_theme_switch.core system|dark|light
+```
+
+`bin/terminal-theme-switch` (and `.cmd`) is a three-line wrapper for it.
+
+- **WezTerm** (`integrations/wezterm.lua`): `update-status` and
+  `window-config-reloaded` compare the applied appearance with the window's own
+  and call `apply --appearance … --source wezterm` once when they differ.
+  `LEADER|SHIFT+C` cycles.
+- **Neovim** (`integrations/nvim.lua`): a one-second timer re-reads the
+  `appearance` file. `M.cycle()` is available for a keymap.
+- **Zellij** (`integrations/zellij.kdl`): `T` runs the entry point with `cycle`.
+- **No WezTerm at all** (e.g. Alacritty only): `apply` works on its own, but
+  nothing calls it when the OS theme changes. Add the optional periodic caller
+  in [`terminal_theme_switch/triggers/watcher.md`](terminal_theme_switch/triggers/watcher.md)
+  (systemd user timer or Windows scheduled task). Not installed by default.
+
+`system` mode uses the OS probe (`winreg` / `gdbus` portal) as the
+authoritative source, falls back to the last applied appearance, then to dark.
+WezTerm is only a higher-fidelity observation and never required.
+
+## Diagnose
 
 ```sh
-opencode-theme
-yazi-theme
+python diagnose.py
 ```
 
-Use these names instead of `opencode` and `yazi` when the applications should follow the shared theme at launch. Existing `OPENCODE_CLI_CONFIG_CONTENT` and `YAZI_CONFIG_HOME` values take precedence and are left unchanged.
+```
+repo: /home/you/src/terminal-theme-switch
+python: 3.12.10 (posix)
+config_file: /home/you/.config/terminal-theme-switch/config.toml (present)
+config_mode: system
+theme: dark='vanta' light='lauds'
+state_dir: /home/you/.local/state/terminal-theme-switch (present)
+state_file: …/state.json (present)
+legacy_state_file: …/terminal-theme/state (missing)
+integrations_dir: …/integrations (present)
+mode: system
+last_apply: {'version': 1, 'mode': 'system', 'appearance': 'dark',
+             'seq': 12, 'source': 'os', 'updated_at': '…'}
+adapters:
+  eilmeldung: enabled=True detected=True
+  yazi: enabled=True detected=True
+  zellij: enabled=True detected=True
+state consumers (no adapter needed): wezterm, nvim, opencode, clink, bash
+zellij binary: /usr/bin/zellij
+```
 
-OpenCode's global config is normally `%USERPROFILE%\.config\opencode\opencode.json` on Windows and `$XDG_CONFIG_HOME/opencode/opencode.json` or `~/.config/opencode/opencode.json` on Linux. The launcher injects the theme through `OPENCODE_CLI_CONFIG_CONTENT`, so this file does not need a theme edit.
+`diagnose` prints and touches nothing. It is not an IPC endpoint.
 
-`yazi-theme` requires the normal Yazi `theme.toml` to contain both `dark` and `light` entries in its `[flavor]` table. On Windows this file is normally `%APPDATA%\yazi\config\theme.toml`; on Linux it is `$XDG_CONFIG_HOME/yazi/theme.toml` or `~/.config/yazi/theme.toml`.
+## Retire an integration
 
-### eilmeldung
+Two steps, no core edit:
 
-The config is normally `%APPDATA%\christo-auer\eilmeldung\config\config.toml` on Windows and `$XDG_CONFIG_HOME/eilmeldung/config.toml` or `~/.config/eilmeldung/config.toml` on Linux.
+1. Delete its `[integrations.<name>]` section (or set `enabled = false`).
+2. Delete `terminal_theme_switch/adapters/<name>.py`.
 
-Start eilmeldung with:
+Adapters are discovered by scanning the package, so a missing file is simply a
+missing adapter. Keypirinha was retired exactly that way; the commit shows zero
+changes outside its own file, launcher, tests and docs.
+
+The inverse is a guarantee, not a convention: an adapter that finds no sidecar
+or config section reports `detect() == False` and its `apply()` never runs. With
+no `[terminal-theme-switch]` section in `keypirinha.ini`, the file was never
+opened for writing.
+
+## Add an integration
+
+```python
+from . import Adapter
+
+
+class Thing(Adapter):
+    name = "thing"
+
+    def detect(self, ctx):
+        return (ctx.config.path.parent / "thing.conf").is_file()
+
+    def apply(self, ctx, appearance):
+        dark, light = ctx.config.theme_pair(self.name)
+        # write an overlay under ctx.state_dir, or notify a running app
+
+
+ADAPTER = Thing()
+```
+
+`ctx` carries `state_dir` and the loaded `config`. Drop the module in
+`terminal_theme_switch/adapters/` and it joins the registry. If the app can
+watch a file, prefer a generated overlay over a launcher.
+
+## Tests
 
 ```sh
-eilmeldung-theme
+scripts/check.cmd        # Windows
+sh scripts/check.sh      # Linux
 ```
 
-Pick the Base16 themes in `terminal-theme-switch.toml` next to the real `config.toml` (for a symlinked config, this is the symlink target's directory):
+or `python -m unittest discover -s tests -v`. Everything runs in a temporary
+HOME/XDG sandbox; no real config, registry or zellij session is touched.
 
-```toml
-dark = "flexoki-dark"
-light = "flexoki-light"
-```
+## Alacritty is parked
 
-The launcher builds a config directory under `%LOCALAPPDATA%\terminal-theme-switch\eilmeldung` on Windows, or `$XDG_STATE_HOME/terminal-theme-switch/eilmeldung` (or `~/.local/state/terminal-theme-switch/eilmeldung`) on Linux, and starts eilmeldung with `--config-dir`, so `config.toml` itself is never rewritten. The generated file is a copy of your config with only the theme line changed; the state directory is per-user, so any login settings in `config.toml` keep the same ACL as the original. It is refreshed on every theme change, so a running eilmeldung follows the switch through its normal config auto-reload. An explicit `--config-dir` argument takes precedence and is passed through unchanged.
+Alacritty support (code, launchers, the private `$USERHOME/Share/dotfiles`
+layout) lives in [`legacy/alacritty/`](legacy/alacritty/README.md). It is not
+registered and not tested. The README there lists what a standalone port needs:
+a fixed `general.import` path plus `live_config_reload`, and theme files
+generated from `[theme]` instead of the private dotfiles path.
 
-### Keypirinha (Windows)
+`[integrations.alacritty] enabled = false` stays in the example config as a
+placeholder.
 
-Declare the pair in `%SCOOP%\apps\keypirinha\current\portable\Profile\User\keypirinha.ini`:
+## Legacy fallbacks (one release)
 
-```ini
-[terminal-theme-switch]
-dark = Vanta
-light = VantaNegate
-```
+Without `config.toml`:
 
-On a Scoop install this `Profile\User` directory lives under `%SCOOP%\persist\keypirinha\portable\Profile\User`; editing the `current` junction and the persist file are the same file.
+- the mode comes from the old two-line state file (`state`, then
+  `terminal-theme/state`);
+- theme names come from each app's own sidecar
+  (`terminal-theme-switch.toml`) or Yazi's `[flavor]` table.
 
-Every `dark`, `light`, `system`, `cycle`, or `refresh` command rewrites only the `theme =` value in `[gui]`. Keypirinha detects the change and applies it at runtime; there is no restart. `keypirinha-theme` applies the current theme and starts Keypirinha when it is not already running.
-
-### Neovim
-
-Install the `vanta` and `lauds` colorschemes, then create `$XDG_CONFIG_HOME/nvim/lua/config/theme.lua` or `~/.config/nvim/lua/config/theme.lua` on Linux, or `%LOCALAPPDATA%\nvim\lua\config\theme.lua` on Windows, with this loader:
-
-```lua
-local M = {}
-
-local function plugin_path()
-  local ok, result = pcall(function()
-    return vim.system({ "terminal-theme-switch", "path" }, { text = true }):wait()
-  end)
-  if ok and result.code == 0 then
-    return vim.trim(result.stdout)
-  end
-end
-
-local integration
-local path = plugin_path()
-if path and path ~= "" then
-  local ok, mod = pcall(dofile, path .. "/integrations/nvim.lua")
-  if ok then
-    integration = mod
-  else
-    vim.notify("terminal-theme-switch: " .. tostring(mod), vim.log.levels.ERROR)
-  end
-end
-
-function M.cycle()
-  if integration then
-    integration.cycle()
-  end
-end
-
-function M.setup(opts)
-  if integration then
-    integration.setup(opts)
-  end
-end
-
-return M
-```
-
-Call `setup({ dark = ..., light = ... })` after the colorschemes have been loaded, naming the colorschemes you already use. For example, in the colorscheme's lazy.nvim `config` function:
-
-```lua
-require("config.theme").setup({ dark = "vanta", light = "lauds" })
-```
-
-To bind the shared cycle command to a key:
-
-```lua
-vim.keymap.set("n", "<leader>sth", function()
-  require("config.theme").cycle()
-end, { desc = "Toggle theme" })
-```
-
-The integration applies the current appearance at startup and watches the state file for changes made by other applications. Passing both colorscheme names is required; without them `setup` reports an error and does nothing.
-
-### WezTerm
-
-In WezTerm's config file (`~/.config/wezterm/wezterm.lua` or `~/.wezterm.lua` on Linux; `%USERPROFILE%\.config\wezterm\wezterm.lua` or `%USERPROFILE%\.wezterm.lua` on Windows), after defining `wezterm` and `config`, load the integration from the path reported by the CLI:
-
-```lua
-local theme
-do
-  local path_args
-  if wezterm.target_triple == "x86_64-pc-windows-msvc" then
-    path_args = { "cmd.exe", "/c", "terminal-theme-switch", "path" }
-  else
-    path_args = { "terminal-theme-switch", "path" }
-  end
-  local called, ok, out, err = pcall(wezterm.run_child_process, path_args)
-  if not called then
-    wezterm.log_error("terminal-theme-switch: " .. tostring(ok))
-  elseif ok and out and out ~= "" then
-    local loaded, chunk, load_err = pcall(loadfile, out:gsub("%s+$", "") .. "/integrations/wezterm.lua")
-    if loaded and chunk then
-      local ok_chunk, mod = pcall(chunk)
-      if ok_chunk then
-        theme = mod
-      else
-        wezterm.log_error("terminal-theme-switch: " .. tostring(mod))
-      end
-    else
-      wezterm.log_error("terminal-theme-switch: " .. tostring(load_err))
-    end
-  elseif err and err ~= "" then
-    wezterm.log_error("terminal-theme-switch: " .. tostring(err))
-  end
-end
-```
-
-After the rest of the config is built, and before `return config`, call it with the two schemes you already use:
-
-```lua
-if theme then
-  local ok, err = pcall(theme.setup, config, {
-    dark = "Builtin Dark",
-    light = "Selenized Light (Gogh)",
-  })
-  if not ok then
-    wezterm.log_error("terminal-theme-switch: " .. tostring(err))
-  end
-end
-```
-
-This adds `LEADER|SHIFT+C` to cycle the shared theme and synchronizes WezTerm when its appearance or the shared state changes. Passing both scheme names is required; without them the integration logs an error and registers nothing.
-
-### Zellij
-
-In Zellij's config file (`%APPDATA%\Zellij\config\config.kdl` on Windows; `$XDG_CONFIG_HOME/zellij/config.kdl` or `~/.config/zellij/config.kdl` on Linux; this dotfiles setup uses `~/.config/zellij/config/config.kdl`), choose the dark and light themes used when `terminal-theme-switch` refreshes Zellij. Run `zellij setup --check` if unsure which file is loaded:
-```kdl
-theme "vesper"
-theme_dark "vesper"
-theme_light "everforest-light"
-```
-
-Replace these theme names with installed Zellij themes as needed. Then paste the contents of `integrations/zellij.kdl` into the existing `tmux` keybind mode:
-
-```kdl
-keybinds {
-    tmux {
-        bind "T" {
-            Run "terminal-theme-switch.cmd" "cycle" {
-                floating true
-                close_on_exit true
-            }
-            SwitchToMode "normal";
-        }
-    }
-}
-```
-
-Keep any existing `tmux` bindings when merging this block. The `.cmd` command name is intentional on both Windows and Linux; `install.sh` provides it on Linux for Zellij's `Run` action.
+Both paths are tested and will be removed in the next release.

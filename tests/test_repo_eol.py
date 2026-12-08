@@ -8,7 +8,7 @@ import unittest
 
 import support
 
-PATTERNS = ("bin/*.cmd", "scripts/*.cmd", "integrations/*.reg")
+PATTERNS = ("**/*.cmd", "**/*.reg")
 
 
 class TestRepositoryLineEndings(unittest.TestCase):
