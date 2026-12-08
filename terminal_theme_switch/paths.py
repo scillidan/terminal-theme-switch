@@ -16,5 +16,5 @@ else:
     )
 
 STATE_DIR = _STATE_ROOT / "terminal-theme-switch"
-STATE_FILE = STATE_DIR / "state"
+STATE_FILE = STATE_DIR / "state.json"
 LEGACY_STATE_FILE = _STATE_ROOT / "terminal-theme" / "state"

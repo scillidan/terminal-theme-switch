@@ -8,10 +8,10 @@ src=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
 rm -rf "$data"
 mkdir -p "$data" "$bin"
-cp "$src/terminal-theme-switch.py" "$data/"
-cp -R "$src/integrations" "$data/"
-cp -R "$src/bin" "$data/"
-for launcher in terminal-theme-switch opencode-theme yazi-theme alacritty-theme eilmeldung-theme; do
+cp -R "$src/terminal_theme_switch" "$data/"
+cp "$src/diagnose.py" "$src/config.example.toml" "$data/"
+cp -R "$src/integrations" "$src/bin" "$data/"
+for launcher in terminal-theme-switch opencode-theme yazi-theme eilmeldung-theme; do
     chmod +x "$data/bin/$launcher"
     ln -sfn "$data/bin/$launcher" "$bin/$launcher"
 done
@@ -19,9 +19,9 @@ done
 # Zellij's Run action uses the Windows-style name on both platforms.
 cat >"$data/$name.cmd" <<EOF
 #!/bin/sh
-exec python3 "$data/$name.py" "\$@"
+PYTHONPATH="$data\${PYTHONPATH:+:\$PYTHONPATH}" exec python3 -m terminal_theme_switch.core "\$@"
 EOF
 chmod +x "$data/$name.cmd"
 ln -sfn "$data/$name.cmd" "$bin/$name.cmd"
 
-"$bin/$name" path
+PYTHONPATH="$data" python3 -c "import terminal_theme_switch"

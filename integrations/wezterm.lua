@@ -1,4 +1,7 @@
 -- WezTerm integration for terminal-theme-switch.
+--
+-- This file reads the generated state files and calls the one internal entry
+-- point. It never parses stdout.
 local wezterm = require("wezterm")
 
 local M = {}
@@ -12,21 +15,38 @@ if wezterm.target_triple == "x86_64-pc-windows-msvc" then
 else
 	state_root = os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")
 end
-local state_file = state_root .. "/terminal-theme-switch/state"
-local last_published
+local state_dir = state_root .. "/terminal-theme-switch"
 
-local function read_theme_state()
-	local file = io.open(state_file, "r")
+local function read_appearance()
+	local file = io.open(state_dir .. "/appearance", "r")
 	if not file then
-		return "system", nil
+		return nil
 	end
-	local mode = file:read("l")
-	local appearance = file:read("l")
+	local value = file:read("l")
 	file:close()
-	if mode ~= "dark" and mode ~= "light" then
-		mode = "system"
+	if value == "dark" or value == "light" then
+		return value
 	end
-	return mode, appearance
+	return nil
+end
+
+local function read_mode()
+	local file = io.open(state_dir .. "/state.env", "r")
+	if not file then
+		return "system"
+	end
+	local mode
+	for line in file:lines() do
+		local value = line:match("^MODE=(.+)$")
+		if value then
+			mode = value
+		end
+	end
+	file:close()
+	if mode == "dark" or mode == "light" then
+		return mode
+	end
+	return "system"
 end
 
 local function command_args(command)
@@ -50,7 +70,8 @@ local function run(command)
 end
 
 local function sync(window)
-	local mode, saved_appearance = read_theme_state()
+	local mode = read_mode()
+	local applied = read_appearance()
 	local appearance = mode
 	if mode == "system" then
 		appearance = window:get_appearance():find("Dark") and "dark" or "light"
@@ -61,10 +82,9 @@ local function sync(window)
 		overrides.color_scheme = scheme
 		window:set_config_overrides(overrides)
 	end
-	local published = mode .. ":" .. appearance
-	if saved_appearance ~= appearance and last_published ~= published then
-		last_published = published
-		run("refresh")
+	-- WezTerm sees the OS appearance first-hand; apply once when it differs.
+	if applied ~= appearance then
+		run("apply")
 	end
 end
 

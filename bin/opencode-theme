@@ -1,9 +1,8 @@
 #!/bin/sh
-if [ -z "${OPENCODE_CLI_CONFIG_CONTENT:-}" ]; then
-    mode=$(terminal-theme-switch get 2>/dev/null | awk '{print $2}')
-    if [ -n "$mode" ]; then
-        OPENCODE_CLI_CONFIG_CONTENT="{\"theme\":{\"mode\":\"$mode\"}}"
-        export OPENCODE_CLI_CONFIG_CONTENT
-    fi
+state="${XDG_STATE_HOME:-$HOME/.local/state}/terminal-theme-switch"
+. "$state/state.env" 2>/dev/null || true
+if [ -z "${OPENCODE_CLI_CONFIG_CONTENT:-}" ] && [ -n "${APPEARANCE:-}" ]; then
+    OPENCODE_CLI_CONFIG_CONTENT="{\"theme\":{\"mode\":\"$APPEARANCE\"}}"
+    export OPENCODE_CLI_CONFIG_CONTENT
 fi
 exec opencode "$@"

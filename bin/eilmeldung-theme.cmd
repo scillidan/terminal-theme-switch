@@ -5,9 +5,9 @@ for %%a in (%*) do (
     if /i "%%~a"=="--config-dir" goto run
 )
 echo "%*" | findstr /i /c:"--config-dir=" >nul && goto run
-for /f "usebackq delims=" %%p in (`terminal-theme-switch eilmeldung 2^>nul`) do set "CONFIG=%%p"
-if not defined CONFIG goto run
-eilmeldung.exe -c "%CONFIG%" %*
+set "OVERLAY=%LOCALAPPDATA%\terminal-theme-switch\eilmeldung"
+if not exist "%OVERLAY%\config.toml" goto run
+eilmeldung.exe -c "%OVERLAY%" %*
 exit /b %ERRORLEVEL%
 :run
 eilmeldung.exe %*

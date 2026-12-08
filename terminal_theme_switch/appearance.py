@@ -1,8 +1,10 @@
-"""Which appearance the machine is in, and what to do about it."""
+"""Resolve the appearance and record where it came from."""
 
 import os
 import re
 import subprocess
+
+MODES = ("system", "dark", "light")
 
 
 def probe():
@@ -22,7 +24,7 @@ def probe():
                     else "dark"
                 )
         except OSError:
-            return "dark"
+            return None
 
     try:
         result = subprocess.run(
@@ -49,8 +51,11 @@ def probe():
             return "dark" if match.group(1) == "1" else "light"
     except (OSError, subprocess.TimeoutExpired):
         pass
-    return "dark"
+    return None
 
 
 def current(mode):
-    return probe() if mode == "system" else mode
+    """Kept for the compatibility tests; None from probe means dark."""
+    if mode != "system":
+        return mode
+    return probe() or "dark"

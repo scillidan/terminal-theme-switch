@@ -27,15 +27,15 @@ class TestDefaults(ConfigTestCase):
         self.assertEqual(cfg.data, {})
         self.assertEqual(cfg.theme_pair("yazi"), (None, None))
 
-    def test_mode_falls_back_to_the_state_file(self):
-        support.write(self.core.STATE_FILE, "light\n")
+    def test_mode_falls_back_to_the_old_state_file(self):
+        support.write(self.state_module.OLD_STATE_FILE, "light\n")
         self.assertEqual(self.config_module.load().mode, "light")
 
     def test_mode_defaults_to_system(self):
         self.assertEqual(self.config_module.load().mode, "system")
 
     def test_config_mode_wins_over_the_state_file(self):
-        support.write(self.core.STATE_FILE, "light\n")
+        support.write(self.state_module.OLD_STATE_FILE, "light\n")
         self.write_config('[core]\nmode = "dark"\n')
         self.assertEqual(self.config_module.load().mode, "dark")
 

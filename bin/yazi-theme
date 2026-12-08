@@ -1,9 +1,8 @@
 #!/bin/sh
-if [ -z "${YAZI_CONFIG_HOME:-}" ]; then
-    home=$(terminal-theme-switch yazi 2>/dev/null) || home=
-    if [ -n "$home" ]; then
-        YAZI_CONFIG_HOME=$home
-        export YAZI_CONFIG_HOME
-    fi
+state="${XDG_STATE_HOME:-$HOME/.local/state}/terminal-theme-switch"
+. "$state/state.env" 2>/dev/null || true
+if [ -z "${YAZI_CONFIG_HOME:-}" ] && [ -d "$state/yazi/${APPEARANCE:-}" ]; then
+    YAZI_CONFIG_HOME="$state/yazi/$APPEARANCE"
+    export YAZI_CONFIG_HOME
 fi
 exec yazi "$@"

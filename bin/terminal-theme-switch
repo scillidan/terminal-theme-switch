@@ -1,6 +1,8 @@
 #!/bin/sh
+# Internal entry point for triggers (WezTerm, Zellij). Not a user-facing CLI.
 self=$0
 if [ -L "$self" ]; then
     self=$(readlink -f "$self")
 fi
-exec python3 "$(dirname "$self")/../terminal-theme-switch.py" "$@"
+repo=$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd)
+PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m terminal_theme_switch.core "$@"

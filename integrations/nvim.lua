@@ -1,4 +1,6 @@
 -- Neovim integration for terminal-theme-switch.
+--
+-- Reads the generated appearance file on a timer; never parses stdout.
 local M = {}
 
 local state_root
@@ -7,7 +9,7 @@ if vim.fn.has("win32") == 1 then
 else
 	state_root = vim.env.XDG_STATE_HOME or (vim.env.HOME .. "/.local/state")
 end
-local state_file = state_root .. "/terminal-theme-switch/state"
+local appearance_file = state_root .. "/terminal-theme-switch/appearance"
 local last_appearance
 local schemes = {}
 
@@ -24,11 +26,11 @@ local function apply(appearance)
 end
 
 local function saved_appearance()
-	local ok, lines = pcall(vim.fn.readfile, state_file)
+	local ok, lines = pcall(vim.fn.readfile, appearance_file)
 	if not ok then
 		return
 	end
-	local appearance = lines[2]
+	local appearance = lines[1]
 	if appearance == "dark" or appearance == "light" then
 		return appearance
 	end
@@ -37,11 +39,14 @@ end
 local function run(command)
 	local result = vim.system({ "terminal-theme-switch", command }, { text = true }):wait()
 	if result.code ~= 0 then
-		vim.notify("terminal-theme-switch: " .. vim.trim(result.stderr), vim.log.levels.ERROR)
+		vim.notify(
+			"terminal-theme-switch: " .. vim.trim(result.stderr),
+			vim.log.levels.ERROR
+		)
 		return
 	end
-	local appearance = vim.split(vim.trim(result.stdout), " ")[2]
-	if appearance == "dark" or appearance == "light" then
+	local appearance = saved_appearance()
+	if appearance then
 		last_appearance = appearance
 		apply(appearance)
 	end
@@ -60,8 +65,7 @@ function M.setup(opts)
 		)
 		return
 	end
-	run("refresh")
-	last_appearance = last_appearance or saved_appearance() or "dark"
+	last_appearance = saved_appearance() or "dark"
 	apply(last_appearance)
 
 	local timer = vim.uv.new_timer()

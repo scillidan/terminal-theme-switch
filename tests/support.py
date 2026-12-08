@@ -1,11 +1,11 @@
-"""Sandboxed environment and a fresh import of the core module.
+"""Sandboxed environment and a fresh import of the package.
 
-The core module reads its paths from the environment at import time, so every
-test must set the environment *before* loading it.
+The package derives its paths from the environment at import time, so every
+test sets the environment first and then imports the package again.
 """
 
 import contextlib
-import importlib.util
+import importlib
 import os
 import subprocess
 import sys
@@ -13,7 +13,6 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-CORE_PATH = REPO / "terminal-theme-switch.py"
 
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
@@ -32,12 +31,11 @@ _ENV_KEYS = (
 
 @contextlib.contextmanager
 def sandbox():
-    """Point every path the core module derives at a throwaway directory."""
+    """Point every path the package derives at a throwaway directory."""
     saved = {key: os.environ.get(key) for key in _ENV_KEYS}
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
-        names = ("home", "state", "config", "appdata", "localappdata", "scoop")
-        for name in names:
+        for name in ("home", "state", "config", "appdata", "localappdata", "scoop"):
             (root / name).mkdir(parents=True, exist_ok=True)
         os.environ.update(
             HOME=str(root / "home"),
@@ -59,31 +57,20 @@ def sandbox():
                     os.environ[key] = value
 
 
-def load_core():
-    """Import terminal-theme-switch.py as a fresh module under current env.
-
-    The package derives its paths at import time, so cached modules from an
-    earlier sandbox must be dropped first.
-    """
+def purge():
+    """Drop cached package modules so the next import sees the new env."""
     for name in tuple(sys.modules):
         if name.startswith(("terminal_theme_switch", "legacy")):
             del sys.modules[name]
-    spec = importlib.util.spec_from_file_location("core_under_test", CORE_PATH)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
-@contextlib.contextmanager
-def sandbox_core():
-    """Sandbox plus a core module loaded under that sandbox."""
-    with sandbox() as root:
-        yield root, load_core()
+def load_core():
+    purge()
+    return importlib.import_module("terminal_theme_switch.core")
 
 
 def module(name):
-    """A package module loaded by the most recent load_core()."""
-    return sys.modules[name]
+    return importlib.import_module(name)
 
 
 def write(path, text, newline=""):
@@ -106,20 +93,14 @@ class FakeRun:
         return subprocess.CompletedProcess(args, 0, self.stdout, "")
 
 
-def frozen_appearance(core, appearance="dark"):
-    """Replace the OS probe so tests are deterministic and read no registry."""
-    core.system_appearance = lambda: appearance
-    sys.modules["terminal_theme_switch.appearance"].probe = lambda: appearance
-
-
 def anything_installed(name):
     return f"/fake/bin/{name}"
 
 
-def install(case, core, appearance="dark", which=anything_installed):
+def install(case, appearance="dark", which=anything_installed):
     """Patch subprocess, the OS probe and app detection; undo on cleanup."""
-    appearance_module = sys.modules["terminal_theme_switch.appearance"]
-    zellij = sys.modules["terminal_theme_switch.adapters.zellij"]
+    appearance_module = module("terminal_theme_switch.appearance")
+    zellij = module("terminal_theme_switch.adapters.zellij")
     run = FakeRun()
     saved = (subprocess.run, appearance_module.probe, zellij.shutil.which)
     subprocess.run = run
@@ -133,3 +114,8 @@ def install(case, core, appearance="dark", which=anything_installed):
 
     case.addCleanup(restore)
     return run
+
+
+def frozen_appearance(appearance="dark"):
+    """Replace the OS probe so tests are deterministic and read no registry."""
+    module("terminal_theme_switch.appearance").probe = lambda: appearance

@@ -35,9 +35,9 @@ jobs:
         run: |
           PKG="terminal-theme-switch-$VERSION"
           mkdir -p "dist/$PKG"
-          cp terminal-theme-switch.py "dist/$PKG/"
+          cp -R terminal_theme_switch "dist/$PKG/"
+          cp diagnose.py config.example.toml LICENSE README.md "dist/$PKG/"
           cp -R bin integrations "dist/$PKG/"
-          cp LICENSE README.md "dist/$PKG/"
           chmod +x "dist/$PKG/bin/"*
           cd dist
           zip -r "$PKG.zip" "$PKG/"
