@@ -17,24 +17,7 @@ class RefreshTestCase(unittest.TestCase):
         self.root = self._sandbox.__enter__()
         self.addCleanup(self._sandbox.__exit__, None, None, None)
         self.core = support.load_core()
-        self.run = support.FakeRun()
-        self.core.subprocess.run = self.run
-        support.frozen_appearance(self.core, "dark")
-        self.sidecar = (
-            self.root
-            / "home"
-            / "Share"
-            / "dotfiles"
-            / ".config"
-            / "alacritty"
-            / "themes"
-            / "terminal-theme-switch.toml"
-        )
-
-    def add_alacritty_sidecar(self):
-        support.write(self.sidecar, 'dark = "d.toml"\nlight = "l.toml"\n')
-        support.write(self.sidecar.parent / "d.toml", '[colors]\nx = "1"\n')
-        support.write(self.sidecar.parent / "l.toml", '[colors]\nx = "2"\n')
+        self.run = support.install(self, self.core, "dark")
 
     def text_of(self, path):
         return path.read_text(encoding="utf-8").replace("\r\n", "\n")
@@ -42,47 +25,37 @@ class RefreshTestCase(unittest.TestCase):
 
 class TestRefresh(RefreshTestCase):
     def test_returns_the_appearance(self):
-        self.add_alacritty_sidecar()
         self.assertEqual(self.core.refresh("dark"), "dark")
 
     def test_writes_mode_and_appearance(self):
-        self.add_alacritty_sidecar()
         self.core.refresh("light")
         self.assertEqual(self.text_of(self.core.STATE_FILE), "light\nlight\n")
 
     def test_system_mode_asks_the_probe(self):
-        self.add_alacritty_sidecar()
         support.frozen_appearance(self.core, "light")
         self.assertEqual(self.core.refresh("system"), "light")
         self.assertEqual(self.text_of(self.core.STATE_FILE), "system\nlight\n")
 
-    def test_copies_the_alacritty_overlay(self):
-        self.add_alacritty_sidecar()
-        self.core.refresh("light")
-        self.assertEqual(
-            (self.core.STATE_DIR / "alacritty.toml").read_bytes(),
-            b'[colors]\nx = "2"\n',
-        )
+    def test_alacritty_is_no_longer_applied(self):
+        self.core.refresh("dark")
+        self.assertFalse((self.core.STATE_DIR / "alacritty.toml").exists())
 
     def test_zellij_is_asked_for_sessions_only(self):
-        self.add_alacritty_sidecar()
         self.core.refresh("dark")
         self.assertEqual(
             [call[0] for call in self.run.calls],
             [["zellij", "list-sessions", "--short"]],
         )
 
-    def test_missing_alacritty_sidecar_aborts_after_writing_state(self):
-        with self.assertRaises(SystemExit) as raised:
-            self.core.refresh("dark")
-        self.assertIn("alacritty", str(raised.exception))
-        self.assertEqual(self.text_of(self.core.STATE_FILE), "dark\ndark\n")
+    def test_zellij_is_skipped_when_not_installed(self):
+        run = support.install(self, self.core, "dark", which=lambda name: None)
+        self.core.refresh("dark")
+        self.assertEqual(run.calls, [])
 
 
 class TestEilmeldung(RefreshTestCase):
     def setUp(self):
         super().setUp()
-        self.add_alacritty_sidecar()
         self.config_dir = self.core.eilmeldung_config_dir()
         support.write(
             self.config_dir / "config.toml",
@@ -166,7 +139,6 @@ class TestKeypirinha(RefreshTestCase):
 class TestYazi(RefreshTestCase):
     def setUp(self):
         super().setUp()
-        self.add_alacritty_sidecar()
         self.config = self.core.yazi_config_dir()
         support.write(
             self.config / "theme.toml",
@@ -196,17 +168,15 @@ class TestYazi(RefreshTestCase):
 
 
 class TestPlatformQuirks(RefreshTestCase):
-    """Pinned today's platform-dependent bytes; Phase 2/3 makes these explicit."""
+    """Pinned today's platform-dependent bytes; a later phase makes them explicit."""
 
     def test_state_file_uses_platform_newlines(self):
-        self.add_alacritty_sidecar()
         self.core.refresh("dark")
         raw = self.core.STATE_FILE.read_bytes()
         newline = b"\r\n" if os.name == "nt" else b"\n"
         self.assertEqual(raw, newline.join([b"dark", b"dark"]) + newline)
 
     def test_yazi_theme_uses_platform_newlines(self):
-        self.add_alacritty_sidecar()
         support.write(
             self.core.yazi_config_dir() / "theme.toml",
             '[flavor]\ndark = "d"\nlight = "l"\n',
@@ -215,7 +185,8 @@ class TestPlatformQuirks(RefreshTestCase):
         raw = (overlay / "theme.toml").read_bytes()
         newline = b"\r\n" if os.name == "nt" else b"\n"
         self.assertEqual(
-            raw, newline.join([b"[flavor]", b'dark = "d"', b'light = "d"']) + newline
+            raw,
+            newline.join([b"[flavor]", b'dark = "d"', b'light = "d"']) + newline,
         )
 
 

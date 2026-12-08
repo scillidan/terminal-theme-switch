@@ -8,11 +8,15 @@ import contextlib
 import importlib.util
 import os
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 CORE_PATH = REPO / "terminal-theme-switch.py"
+
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
 
 _ENV_KEYS = (
     "HOME",
@@ -56,7 +60,14 @@ def sandbox():
 
 
 def load_core():
-    """Import terminal-theme-switch.py as a fresh module under current env."""
+    """Import terminal-theme-switch.py as a fresh module under current env.
+
+    The package derives its paths at import time, so cached modules from an
+    earlier sandbox must be dropped first.
+    """
+    for name in tuple(sys.modules):
+        if name.startswith(("terminal_theme_switch", "legacy")):
+            del sys.modules[name]
     spec = importlib.util.spec_from_file_location("core_under_test", CORE_PATH)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -93,3 +104,27 @@ class FakeRun:
 def frozen_appearance(core, appearance="dark"):
     """Replace the OS probe so tests are deterministic and read no registry."""
     core.system_appearance = lambda: appearance
+    sys.modules["terminal_theme_switch.appearance"].probe = lambda: appearance
+
+
+def anything_installed(name):
+    return f"/fake/bin/{name}"
+
+
+def install(case, core, appearance="dark", which=anything_installed):
+    """Patch subprocess, the OS probe and app detection; undo on cleanup."""
+    appearance_module = sys.modules["terminal_theme_switch.appearance"]
+    zellij = sys.modules["terminal_theme_switch.adapters.zellij"]
+    run = FakeRun()
+    saved = (subprocess.run, appearance_module.probe, zellij.shutil.which)
+    subprocess.run = run
+    appearance_module.probe = lambda: appearance
+    zellij.shutil.which = which
+
+    def restore():
+        subprocess.run = saved[0]
+        appearance_module.probe = saved[1]
+        zellij.shutil.which = saved[2]
+
+    case.addCleanup(restore)
+    return run

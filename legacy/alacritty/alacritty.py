@@ -1,0 +1,39 @@
+"""Parked Alacritty support.
+
+Not registered, not tested, not shipped. A future standalone port needs a
+stable ``general.import`` path plus ``live_config_reload``; see README.md here.
+"""
+
+import os
+import shutil
+
+from terminal_theme_switch.paths import STATE_DIR, USERHOME
+from terminal_theme_switch.state import replace_with_retry
+from terminal_theme_switch.text import read_theme_pair
+
+ALACRITTY_THEMES_DIR = (
+    USERHOME / "Share" / "dotfiles" / ".config" / "alacritty" / "themes"
+)
+ALACRITTY_SWITCH_FILE = ALACRITTY_THEMES_DIR / "terminal-theme-switch.toml"
+
+
+def alacritty_theme_source(appearance):
+    if appearance not in ("dark", "light"):
+        raise ValueError(f"unknown appearance: {appearance}")
+    dark, light = read_theme_pair(ALACRITTY_SWITCH_FILE)
+    name = light if appearance == "light" else dark
+    if not name:
+        raise SystemExit(f"alacritty: set dark/light in {ALACRITTY_SWITCH_FILE}")
+    return ALACRITTY_THEMES_DIR / name
+
+
+def sync_alacritty(appearance):
+    source = alacritty_theme_source(appearance)
+    if not source.is_file():
+        raise SystemExit(f"alacritty: cannot find theme source {source}")
+    target = STATE_DIR / "alacritty.toml"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+    shutil.copyfile(source, temporary)
+    replace_with_retry(temporary, target)
+    return target

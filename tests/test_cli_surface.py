@@ -19,9 +19,7 @@ class CliTestCase(unittest.TestCase):
         self.root = self._sandbox.__enter__()
         self.addCleanup(self._sandbox.__exit__, None, None, None)
         self.core = support.load_core()
-        self.run = support.FakeRun()
-        self.core.subprocess.run = self.run
-        support.frozen_appearance(self.core, "dark")
+        self.run = support.install(self, self.core, "dark")
         self.sidecar = (
             self.root
             / "home"
