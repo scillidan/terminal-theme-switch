@@ -1,10 +1,9 @@
 """Reading and rewriting files the user owns, with the standard library.
 
-Reads go through tomllib / configparser. Writes stay line-based: these files
-carry the user's comments and ordering, which a serialiser would destroy.
+Reads go through tomllib. Writes stay line-based: these files carry the user's
+comments and ordering, which a serialiser would destroy.
 """
 
-import configparser
 import re
 import tomllib
 
@@ -23,15 +22,6 @@ def newline_of(text):
     return "\r\n" if "\r\n" in text else "\n"
 
 
-def _unquote(value):
-    if value is None:
-        return None
-    value = value.strip()
-    if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
-        return value[1:-1]
-    return value
-
-
 def read_theme_pair(path):
     """dark/light from a tool-owned sidecar; None when absent or unreadable."""
     try:
@@ -43,27 +33,6 @@ def read_theme_pair(path):
         dark if isinstance(dark, str) else None,
         light if isinstance(light, str) else None,
     )
-
-
-def read_ini_section(text, section):
-    parser = configparser.ConfigParser(
-        interpolation=None,
-        strict=False,
-        allow_no_value=True,
-        inline_comment_prefixes=("#",),
-    )
-    try:
-        parser.read_string(text)
-    except configparser.Error:
-        return {}
-    if not parser.has_section(section):
-        return {}
-    return {key: _unquote(value) for key, value in parser.items(section)}
-
-
-def keypirinha_theme_pair(text):
-    values = read_ini_section(text, "terminal-theme-switch")
-    return values.get("dark"), values.get("light")
 
 
 def flavor_names(theme_text):
@@ -85,7 +54,7 @@ def flavor_names(theme_text):
 def set_keys(text, section, values, quote='"', duplicates="raise"):
     """Rewrite keys of [section] in place, keeping every other line.
 
-    Creates the section when absent. ``quote=""`` writes bare INI values.
+    Creates the section when absent. ``quote=""`` writes bare values.
     ``duplicates="raise"`` refuses to touch a file that already repeats a key
     we are about to write, instead of leaving one of the two values effective.
     """
@@ -142,10 +111,6 @@ def ensure_toml(text, where):
 
 def theme_toml(text, name, where="eilmeldung"):
     return ensure_toml(set_keys(text, "theme", {"base16_theme": name}), where)
-
-
-def keypirinha_set_theme(text, value):
-    return set_keys(text, "gui", {"theme": value}, quote="", duplicates="drop")
 
 
 def flavor_theme(theme_text, flavor, where="yazi"):

@@ -17,7 +17,6 @@ class ApplyTestCase(unittest.TestCase):
         self.config = support.module("terminal_theme_switch.config")
         self.yazi = support.module("terminal_theme_switch.adapters.yazi")
         self.eilmeldung = support.module("terminal_theme_switch.adapters.eilmeldung")
-        self.keypirinha = support.module("terminal_theme_switch.adapters.keypirinha")
         self.run = support.install(self)
 
     def text_of(self, path):
@@ -88,15 +87,15 @@ class TestApply(ApplyTestCase):
         self.assertFalse((self.state_dir / "alacritty.toml").exists())
 
     def test_disabled_adapter_is_not_applied(self):
-        ini = self.keypirinha.config_file()
         support.write(
-            ini, "[gui]\ntheme = Old\n[terminal-theme-switch]\ndark = D\nlight = L\n"
+            self.yazi.config_dir() / "theme.toml",
+            '[flavor]\ndark = "d"\nlight = "l"\n',
         )
         support.write(
-            self.config.config_path(), "[integrations.keypirinha]\nenabled = false\n"
+            self.config.config_path(), "[integrations.yazi]\nenabled = false\n"
         )
         self.core.apply("light")
-        self.assertEqual(ini.read_bytes().splitlines()[1], b"theme = Old")
+        self.assertFalse((self.state_dir / "yazi").exists())
 
     def test_theme_names_come_from_config(self):
         support.write(
@@ -202,31 +201,6 @@ class TestEilmeldung(ApplyTestCase):
         else:
             self.assertTrue(link.is_symlink())
             self.assertEqual(link.resolve(), (self.config_dir / "themes").resolve())
-
-
-class TestKeypirinha(ApplyTestCase):
-    def test_absent_ini_is_left_alone(self):
-        self.assertIsNone(self.keypirinha.sync("dark"))
-
-    def test_only_the_gui_theme_line_changes(self):
-        ini = self.keypirinha.config_file()
-        support.write(
-            ini,
-            "[gui]\ntheme = Old\nother = keep\n"
-            "[terminal-theme-switch]\ndark = D\nlight = L\n",
-        )
-        self.assertEqual(str(self.keypirinha.sync("light")), str(ini))
-        self.assertEqual(
-            ini.read_bytes(),
-            b"[gui]\ntheme = L\nother = keep\n"
-            b"[terminal-theme-switch]\ndark = D\nlight = L\n",
-        )
-
-    def test_no_theme_names_means_no_write(self):
-        ini = self.keypirinha.config_file()
-        support.write(ini, "[gui]\ntheme = Old\n")
-        self.assertIsNone(self.keypirinha.sync("dark"))
-        self.assertEqual(ini.read_bytes(), b"[gui]\ntheme = Old\n")
 
 
 class TestYazi(ApplyTestCase):

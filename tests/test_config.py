@@ -52,15 +52,15 @@ class TestDefaults(ConfigTestCase):
 
 class TestIntegrations(ConfigTestCase):
     def test_absent_section_means_enabled(self):
-        self.assertTrue(self.config_module.load().integration_enabled("keypirinha"))
+        self.assertTrue(self.config_module.load().integration_enabled("yazi"))
 
     def test_explicit_false_disables(self):
-        self.write_config("[integrations.keypirinha]\nenabled = false\n")
-        self.assertFalse(self.config_module.load().integration_enabled("keypirinha"))
+        self.write_config("[integrations.yazi]\nenabled = false\n")
+        self.assertFalse(self.config_module.load().integration_enabled("yazi"))
 
     def test_explicit_true_enables(self):
-        self.write_config("[integrations.keypirinha]\nenabled = true\n")
-        self.assertTrue(self.config_module.load().integration_enabled("keypirinha"))
+        self.write_config("[integrations.yazi]\nenabled = true\n")
+        self.assertTrue(self.config_module.load().integration_enabled("yazi"))
 
 
 class TestThemeNames(ConfigTestCase):

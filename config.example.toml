@@ -26,11 +26,10 @@ light = "lauds"
 #   (a) enabled is not explicitly false, AND
 #   (b) its detect() says the app/config is actually present.
 # Absence of an [integrations.<name>] section therefore means "auto".
-
-# I do not use Keypirinha. Delete this section (or the adapter file) to retire
-# it - the core does not change.
-# [integrations.keypirinha]
-# enabled = false
+#
+# To retire one integration: delete its section here and delete
+# terminal_theme_switch/adapters/<name>.py. Nothing in the core changes.
+# Keypirinha was retired exactly that way; see legacy/keypirinha/.
 
 [integrations.alacritty]
 enabled = false            # reserved; ported separately, see legacy/alacritty/
