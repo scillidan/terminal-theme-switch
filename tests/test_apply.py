@@ -66,6 +66,18 @@ class TestApply(ApplyTestCase):
             [["zellij", "list-sessions", "--short"]],
         )
 
+    def test_zellij_rethemes_every_live_session(self):
+        run = support.install(self, stdout="demo\nother\n")
+        self.core.apply("dark")
+        self.assertEqual(
+            [call[0] for call in run.calls],
+            [
+                ["zellij", "list-sessions", "--short"],
+                ["zellij", "--session", "demo", "action", "set-dark-theme"],
+                ["zellij", "--session", "other", "action", "set-dark-theme"],
+            ],
+        )
+
     def test_zellij_is_skipped_when_not_installed(self):
         run = support.install(self, which=lambda name: None)
         self.core.apply("dark")
@@ -131,17 +143,24 @@ class TestEilmeldung(ApplyTestCase):
     def overlay(self):
         return self.state_dir / "eilmeldung" / "config.toml"
 
-    def test_apply_does_not_create_the_overlay(self):
+    def test_apply_creates_the_overlay_when_opted_in(self):
+        self.core.apply("dark")
+        self.assertEqual(
+            self.overlay.read_bytes(), b'[theme]\nbase16_theme = "D"\n# keep\n'
+        )
+
+    def test_apply_ignores_eilmeldung_without_a_sidecar(self):
+        (self.config_dir / "terminal-theme-switch.toml").unlink()
         self.core.apply("dark")
         self.assertFalse(self.overlay.is_file())
 
-    def test_detect_is_false_until_the_overlay_exists(self):
+    def test_detect_needs_the_sidecar(self):
         adapters = support.module("terminal_theme_switch.adapters")
         adapter = support.module("terminal_theme_switch.adapters.eilmeldung").ADAPTER
         ctx = adapters.Context(self.state_dir, self.config.load())
-        self.assertFalse(adapter.detect(ctx))
-        self.eilmeldung.config_home(self.state_dir, "light")
         self.assertTrue(adapter.detect(ctx))
+        (self.config_dir / "terminal-theme-switch.toml").unlink()
+        self.assertFalse(adapter.detect(ctx))
 
     def test_first_run_generates_the_overlay(self):
         self.assertEqual(

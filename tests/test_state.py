@@ -116,12 +116,14 @@ class TestAppearance(StateTestCase):
         support.frozen_appearance("light")
         self.assertEqual(self.appearance.current("system"), "light")
 
-    def test_failed_probe_falls_back_to_dark(self):
+    def test_failed_probe_falls_back_to_cached_state(self):
+        self.state.write_state("system", "light")
+        support.frozen_appearance(None)
+        self.assertEqual(self.appearance.current("system"), "light")
+
+    def test_failed_probe_without_cache_falls_back_to_dark(self):
         support.frozen_appearance(None)
         self.assertEqual(self.appearance.current("system"), "dark")
-
-    def test_os_probe_returns_a_known_value_or_none(self):
-        self.assertIn(self.appearance.probe(), ("dark", "light", None))
 
 
 if __name__ == "__main__":

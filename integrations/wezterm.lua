@@ -49,15 +49,15 @@ local function read_mode()
 	return "system"
 end
 
-local function command_args(command)
+local function command_args(...)
 	if wezterm.target_triple == "x86_64-pc-windows-msvc" then
-		return { "cmd.exe", "/c", "terminal-theme-switch", command }
+		return { "cmd.exe", "/c", "terminal-theme-switch", ... }
 	end
-	return { "terminal-theme-switch", command }
+	return { "terminal-theme-switch", ... }
 end
 
-local function run(command)
-	local called, ok, _, stderr = pcall(wezterm.run_child_process, command_args(command))
+local function run(...)
+	local called, ok, _, stderr = pcall(wezterm.run_child_process, command_args(...))
 	if not called then
 		wezterm.log_error("terminal-theme-switch: " .. tostring(ok))
 		return false
@@ -82,9 +82,14 @@ local function sync(window)
 		overrides.color_scheme = scheme
 		window:set_config_overrides(overrides)
 	end
-	-- WezTerm sees the OS appearance first-hand; apply once when it differs.
+	-- WezTerm sees the OS appearance first-hand; in system mode pass it along
+	-- once when the applied state differs, and let the core probe otherwise.
 	if applied ~= appearance then
-		run("apply")
+		if mode == "system" then
+			run("apply", "--appearance", appearance, "--source", "wezterm")
+		else
+			run("apply")
+		end
 	end
 end
 

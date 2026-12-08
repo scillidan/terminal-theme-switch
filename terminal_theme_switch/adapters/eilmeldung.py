@@ -58,8 +58,16 @@ class Eilmeldung(Adapter):
     name = "eilmeldung"
 
     def detect(self, ctx):
-        # The overlay only exists once the eilmeldung launcher asked for it.
-        return (ctx.state_dir / "eilmeldung" / "config.toml").is_file()
+        """Opt-in is the sidecar (or a configured theme), not the overlay."""
+        source = config_dir() / "config.toml"
+        if not source.is_file():
+            return False
+        dark, light = ctx.config.theme_pair(self.name)
+        if dark or light:
+            return True
+        real_dir = Path(os.path.realpath(source)).parent
+        dark, light = read_theme_pair(real_dir / SWITCH_FILE)
+        return bool(dark or light)
 
     def apply(self, ctx, appearance):
         try:

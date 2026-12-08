@@ -97,19 +97,19 @@ def anything_installed(name):
     return f"/fake/bin/{name}"
 
 
-def install(case, appearance="dark", which=anything_installed):
+def install(case, appearance="dark", which=anything_installed, stdout=""):
     """Patch subprocess, the OS probe and app detection; undo on cleanup."""
-    appearance_module = module("terminal_theme_switch.appearance")
+    os_source = module("terminal_theme_switch.sources.os")
     zellij = module("terminal_theme_switch.adapters.zellij")
-    run = FakeRun()
-    saved = (subprocess.run, appearance_module.probe, zellij.shutil.which)
+    run = FakeRun(stdout)
+    saved = (subprocess.run, os_source.probe, zellij.shutil.which)
     subprocess.run = run
-    appearance_module.probe = lambda: appearance
+    os_source.probe = lambda: appearance
     zellij.shutil.which = which
 
     def restore():
         subprocess.run = saved[0]
-        appearance_module.probe = saved[1]
+        os_source.probe = saved[1]
         zellij.shutil.which = saved[2]
 
     case.addCleanup(restore)
@@ -118,4 +118,4 @@ def install(case, appearance="dark", which=anything_installed):
 
 def frozen_appearance(appearance="dark"):
     """Replace the OS probe so tests are deterministic and read no registry."""
-    module("terminal_theme_switch.appearance").probe = lambda: appearance
+    module("terminal_theme_switch.sources.os").probe = lambda: appearance

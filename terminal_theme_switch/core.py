@@ -1,6 +1,6 @@
 """Resolve the appearance once, then let every enabled, detected adapter apply it.
 
-This module is the only entry point triggers use:
+The only entry point triggers use:
 
     python -m terminal_theme_switch.core apply
     python -m terminal_theme_switch.core apply --appearance dark --source wezterm
@@ -18,25 +18,12 @@ from .paths import STATE_DIR
 CYCLE = {"system": "dark", "dark": "light", "light": "system"}
 
 
-def _cached_appearance():
-    previous = state.read_state() or {}
-    cached = previous.get("appearance")
-    return (cached, "cache") if cached in ("dark", "light") else ("dark", "default")
-
-
 def apply(mode=None, appearance_override=None, source=None):
     cfg = config_module.load()
     mode = mode or cfg.mode
-    if appearance_override in ("dark", "light"):
-        resolved, where = appearance_override, source or "trigger"
-    elif mode == "system":
-        resolved = appearance.probe()
-        if resolved is None:
-            resolved, where = _cached_appearance()
-        else:
-            where = "os"
-    else:
-        resolved, where = mode, "manual"
+    resolved, where = appearance.resolve(mode, appearance_override)
+    if source and appearance_override in ("dark", "light"):
+        where = source
 
     saved = state.write_state(mode, resolved, where)
     ctx = adapters.Context(STATE_DIR, cfg)
