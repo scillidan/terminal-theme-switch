@@ -1,0 +1,36 @@
+# terminal-theme-switch configuration.
+#
+# Windows: %APPDATA%\terminal-theme-switch\config.toml
+# Linux:   $XDG_CONFIG_HOME/terminal-theme-switch/config.toml
+#          (or ~/.config/terminal-theme-switch/config.toml)
+#
+# Without this file the tool still works: the mode comes from the old state
+# file and each app's own sidecar / [flavor] table supplies theme names.
+
+version = 1
+
+[core]
+mode = "system"            # system | dark | light
+# state stays in LOCALAPPDATA / XDG_STATE_HOME
+
+[theme]
+dark  = "vanta"
+light = "lauds"
+
+# Per-app override, optional. Any key you leave out falls back to [theme].
+# [theme.yazi]
+# dark = "catppuccin-mocha"
+
+[integrations]
+# Everything is ON by default. An adapter runs only when BOTH:
+#   (a) enabled is not explicitly false, AND
+#   (b) its detect() says the app/config is actually present.
+# Absence of an [integrations.<name>] section therefore means "auto".
+
+# I do not use Keypirinha. Delete this section (or the adapter file) to retire
+# it - the core does not change.
+# [integrations.keypirinha]
+# enabled = false
+
+[integrations.alacritty]
+enabled = false            # reserved; ported separately, see legacy/alacritty/

@@ -1,7 +1,7 @@
-"""Golden snapshots of the four hand-rolled parsers.
+"""Parser behaviour after moving to tomllib / configparser.
 
-Expected strings are the *actual* output of the current implementation,
-captured before any rewrite. They record today's bugs on purpose.
+Every expected value here is the current (post-rewrite) output; the cases that
+used to be broken are named explicitly in TestParserRegressions.
 """
 
 import tomllib
@@ -29,22 +29,16 @@ class TestReadThemePair(ParserTestCase):
             ("dark.toml", "light.toml"),
         )
 
-    def test_unquoted(self):
-        self.assertEqual(
-            self.read("dark = dark.toml\nlight = light.toml\n"),
-            ("dark.toml", "light.toml"),
-        )
-
-    def test_single_quotes_are_kept(self):
+    def test_single_quotes_are_stripped(self):
         self.assertEqual(
             self.read("dark = 'single.toml'\nlight = 'light.toml'\n"),
-            ("'single.toml'", "'light.toml'"),
+            ("single.toml", "light.toml"),
         )
 
-    def test_trailing_comment_drops_the_line(self):
+    def test_inline_comment_is_ignored(self):
         self.assertEqual(
             self.read('dark = "dark.toml" # note\nlight = "light.toml"\n'),
-            (None, "light.toml"),
+            ("dark.toml", "light.toml"),
         )
 
     def test_other_keys_are_ignored(self):
@@ -61,8 +55,11 @@ class TestReadThemePair(ParserTestCase):
     def test_empty_file(self):
         self.assertEqual(self.read(""), (None, None))
 
-    def test_section_headers_are_just_lines(self):
-        self.assertEqual(self.read('[flavor]\ndark = "d"\n'), ("d", None))
+    def test_only_top_level_keys_count(self):
+        self.assertEqual(self.read('[flavor]\ndark = "d"\n'), (None, None))
+
+    def test_unquoted_is_not_valid_toml(self):
+        self.assertEqual(self.read("dark = dark.toml\n"), (None, None))
 
     def test_missing_file(self):
         self.assertEqual(
@@ -114,13 +111,11 @@ class TestThemeToml(ParserTestCase):
             '[theme]\nbase16_theme = "vanta"\n[other]\nk = 1\n',
         )
 
-    def test_only_first_duplicate_is_replaced(self):
-        self.assertEqual(
+    def test_duplicate_key_is_refused(self):
+        with self.assertRaises(ValueError):
             self.core._theme_toml(
                 '[theme]\nbase16_theme = "a"\nbase16_theme = "b"\n', "vanta"
-            ),
-            '[theme]\nbase16_theme = "vanta"\nbase16_theme = "b"\n',
-        )
+            )
 
     def test_adds_trailing_newline(self):
         self.assertEqual(
@@ -158,18 +153,18 @@ class TestKeypirinhaPair(ParserTestCase):
             ("D", "L"),
         )
 
-    def test_single_quotes_are_kept(self):
+    def test_single_quotes_are_stripped(self):
         self.assertEqual(
             self.core._keypirinha_theme_pair("[terminal-theme-switch]\ndark = 'D'\n"),
-            ("'D'", None),
+            ("D", None),
         )
 
-    def test_trailing_comment_drops_the_line(self):
+    def test_inline_comment_is_ignored(self):
         self.assertEqual(
             self.core._keypirinha_theme_pair(
                 '[terminal-theme-switch]\ndark = "D" # n\n'
             ),
-            (None, None),
+            ("D", None),
         )
 
     def test_section_absent(self):
@@ -221,10 +216,10 @@ class TestKeypirinhaSetTheme(ParserTestCase):
             "[gui]\ntheme = Vanta\n# theme = Old\n",
         )
 
-    def test_only_first_duplicate_is_replaced(self):
+    def test_duplicate_key_is_collapsed(self):
         self.assertEqual(
             self.core._keypirinha_set_theme("[gui]\ntheme = a\ntheme = b\n", "Vanta"),
-            "[gui]\ntheme = Vanta\ntheme = b\n",
+            "[gui]\ntheme = Vanta\n",
         )
 
     def test_adds_trailing_newline(self):
@@ -240,14 +235,12 @@ class TestFlavorNames(ParserTestCase):
             self.core._flavor_names('[flavor]\ndark = "d"\nlight = "l"\n'), ("l", "d")
         )
 
+    def test_single_quotes_are_read(self):
+        self.assertEqual(self.core._flavor_names("[flavor]\ndark = 'd'\n"), (None, "d"))
+
     def test_unquoted_values_are_ignored(self):
         self.assertEqual(
             self.core._flavor_names("[flavor]\ndark = d\nlight = l\n"), (None, None)
-        )
-
-    def test_single_quotes_are_ignored(self):
-        self.assertEqual(
-            self.core._flavor_names("[flavor]\ndark = 'd'\n"), (None, None)
         )
 
     def test_extra_keys_do_not_matter(self):
@@ -272,7 +265,8 @@ class TestFlavorNames(ParserTestCase):
 
     def test_partial_values(self):
         self.assertEqual(
-            self.core._flavor_names('[mgr]\nx = 1\n[flavor]\ndark = "d"\n'), (None, "d")
+            self.core._flavor_names('[mgr]\nx = 1\n[flavor]\ndark = "d"\n'),
+            (None, "d"),
         )
 
 
@@ -283,12 +277,12 @@ class TestFlavorTheme(ParserTestCase):
             '[flavor]\ndark = "vanta"\nlight = "vanta"\n',
         )
 
-    def test_keeps_the_rest_of_the_file(self):
+    def test_keeps_extra_keys(self):
         self.assertEqual(
             self.core._flavor_theme(
                 '[flavor]\ndark = "old"\nother = "x"\n\n[mgr]\nk = 1\n', "vanta"
             ),
-            '[flavor]\ndark = "vanta"\nlight = "vanta"\n\n[mgr]\nk = 1\n',
+            '[flavor]\ndark = "vanta"\nlight = "vanta"\nother = "x"\n\n[mgr]\nk = 1\n',
         )
 
     def test_appends_when_missing(self):
@@ -297,20 +291,20 @@ class TestFlavorTheme(ParserTestCase):
             '[mgr]\nk = 1\n\n[flavor]\ndark = "vanta"\nlight = "vanta"\n',
         )
 
-    def test_crlf_becomes_lf(self):
+    def test_preserves_crlf(self):
         self.assertEqual(
             self.core._flavor_theme(
                 '[flavor]\r\ndark = "old"\r\n\r\n[mgr]\r\nk = 1\r\n', "vanta"
             ),
-            '[flavor]\ndark = "vanta"\nlight = "vanta"\n\n[mgr]\nk = 1\n',
+            '[flavor]\r\ndark = "vanta"\r\nlight = "vanta"\r\n\r\n[mgr]\r\nk = 1\r\n',
         )
 
-    def test_comments_inside_the_block_are_dropped(self):
+    def test_keeps_comments(self):
         self.assertEqual(
             self.core._flavor_theme(
                 '[flavor]\n# note\ndark = "old"\n\n[mgr]\nk = 1\n', "vanta"
             ),
-            '[flavor]\ndark = "vanta"\nlight = "vanta"\n\n[mgr]\nk = 1\n',
+            '[flavor]\n# note\ndark = "vanta"\nlight = "vanta"\n\n[mgr]\nk = 1\n',
         )
 
     def test_adds_trailing_newline(self):
@@ -327,22 +321,26 @@ class TestFlavorTheme(ParserTestCase):
             '[mgr]\nk = 1\n\n[flavor]\ndark = "vanta"\nlight = "vanta"\n',
         )
 
+    def test_refuses_to_write_invalid_toml(self):
+        with self.assertRaises(SystemExit):
+            self.core._flavor_theme("[flavor\n", "vanta")
 
-class TestDocumentedDefects(ParserTestCase):
-    """The bugs the plan names, asserted against current behaviour."""
 
-    def test_inline_comment_loses_the_whole_key(self):
+class TestParserRegressions(ParserTestCase):
+    """The four defects named in the brief, now fixed."""
+
+    def test_inline_comment_no_longer_loses_the_key(self):
         path = support.write(
             self.root / "sidecar.toml",
             'dark = "dark.toml" # note\nlight = "light.toml"\n',
         )
-        self.assertEqual(self.core._read_theme_pair(path)[0], None)
+        self.assertEqual(self.core._read_theme_pair(path)[0], "dark.toml")
 
-    def test_single_quotes_become_part_of_the_name(self):
+    def test_single_quotes_are_no_longer_part_of_the_name(self):
         path = support.write(self.root / "sidecar.toml", "dark = 'single.toml'\n")
-        self.assertEqual(self.core._read_theme_pair(path)[0], "'single.toml'")
+        self.assertEqual(self.core._read_theme_pair(path)[0], "single.toml")
 
-    def test_subtable_case_is_valid_toml_but_leaves_a_stale_key(self):
+    def test_subtable_case_is_valid_toml_and_the_subtable_key_is_untouched(self):
         out = self.core._theme_toml(
             '[theme]\nx = 1\n[theme.colors]\nbase16_theme = "old"\n', "vanta"
         )
@@ -350,21 +348,21 @@ class TestDocumentedDefects(ParserTestCase):
         self.assertEqual(data["theme"]["base16_theme"], "vanta")
         self.assertEqual(data["theme"]["colors"]["base16_theme"], "old")
 
-    def test_duplicate_key_input_is_still_invalid_toml(self):
-        out = self.core._theme_toml(
-            '[theme]\nbase16_theme = "a"\nbase16_theme = "b"\n', "vanta"
-        )
-        with self.assertRaises(tomllib.TOMLDecodeError):
-            tomllib.loads(out)
+    def test_no_duplicate_key_can_be_written(self):
+        source = '[theme]\nbase16_theme = "a"\n[other]\n'
+        out = self.core._theme_toml(source, "vanta")
+        self.assertEqual(out.count("base16_theme"), 1)
+        tomllib.loads(out)
 
-    def test_flavor_rewrite_drops_extra_keys_and_crlf(self):
+    def test_flavor_extra_keys_and_crlf_survive(self):
         out = self.core._flavor_theme(
             '[flavor]\r\ndark = "d"\r\nother = "x"\r\n\r\n[mgr]\r\nk = 1\r\n', "vanta"
         )
-        self.assertNotIn("other", out)
-        self.assertNotIn("\r", out)
+        self.assertIn("other", out)
+        self.assertIn("\r\n", out)
         self.assertEqual(
-            tomllib.loads(out)["flavor"], {"dark": "vanta", "light": "vanta"}
+            tomllib.loads(out)["flavor"],
+            {"dark": "vanta", "light": "vanta", "other": "x"},
         )
 
 

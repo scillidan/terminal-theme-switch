@@ -6,11 +6,15 @@ stable ``general.import`` path plus ``live_config_reload``; see README.md here.
 
 import os
 import shutil
+from pathlib import Path
 
-from terminal_theme_switch.paths import STATE_DIR, USERHOME
+from terminal_theme_switch.paths import STATE_DIR
 from terminal_theme_switch.state import replace_with_retry
 from terminal_theme_switch.text import read_theme_pair
 
+_userhome = os.environ.get("USERHOME")
+# Only this parked adapter knows about the private dotfiles layout.
+USERHOME = Path(_userhome + os.sep) if _userhome else Path.home()
 ALACRITTY_THEMES_DIR = (
     USERHOME / "Share" / "dotfiles" / ".config" / "alacritty" / "themes"
 )

@@ -18,7 +18,3 @@ else:
 STATE_DIR = _STATE_ROOT / "terminal-theme-switch"
 STATE_FILE = STATE_DIR / "state"
 LEGACY_STATE_FILE = _STATE_ROOT / "terminal-theme" / "state"
-
-_userhome = os.environ.get("USERHOME")
-# A drive-only value such as "E:" is drive-relative in pathlib; keep it absolute.
-USERHOME = Path(_userhome + os.sep) if _userhome else Path.home()

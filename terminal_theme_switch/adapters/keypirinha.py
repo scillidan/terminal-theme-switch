@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from ..state import replace_with_retry, write_text
-from ..text import keypirinha_set_theme, keypirinha_theme_pair
+from ..text import keypirinha_set_theme, keypirinha_theme_pair, read_raw
 from . import Adapter
 
 
@@ -24,12 +24,14 @@ def config_file():
     )
 
 
-def sync(appearance):
+def sync(appearance, names=(None, None)):
     path = config_file()
     if path is None or not path.is_file():
         return None
-    text = path.read_text(encoding="utf-8")
-    dark, light = keypirinha_theme_pair(text)
+    text = read_raw(path)
+    dark, light = names
+    if dark is None and light is None:
+        dark, light = keypirinha_theme_pair(text)
     value = light if appearance == "light" else dark
     if not value:
         return None
@@ -50,7 +52,7 @@ class Keypirinha(Adapter):
         return path is not None and path.is_file()
 
     def apply(self, ctx, appearance):
-        return sync(appearance)
+        return sync(appearance, ctx.config.theme_pair(self.name))
 
 
 ADAPTER = Keypirinha()

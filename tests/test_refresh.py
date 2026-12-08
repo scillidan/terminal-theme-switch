@@ -176,17 +176,74 @@ class TestPlatformQuirks(RefreshTestCase):
         newline = b"\r\n" if os.name == "nt" else b"\n"
         self.assertEqual(raw, newline.join([b"dark", b"dark"]) + newline)
 
-    def test_yazi_theme_uses_platform_newlines(self):
+    def test_yazi_theme_is_written_lf(self):
         support.write(
             self.core.yazi_config_dir() / "theme.toml",
             '[flavor]\ndark = "d"\nlight = "l"\n',
         )
         overlay = self.core.yazi_config_home("dark")
-        raw = (overlay / "theme.toml").read_bytes()
-        newline = b"\r\n" if os.name == "nt" else b"\n"
         self.assertEqual(
-            raw,
-            newline.join([b"[flavor]", b'dark = "d"', b'light = "d"']) + newline,
+            (overlay / "theme.toml").read_bytes(),
+            b'[flavor]\ndark = "d"\nlight = "d"\n',
+        )
+
+
+class TestConfigDriven(RefreshTestCase):
+    """config.toml is the source of truth once it exists."""
+
+    @property
+    def config_path(self):
+        return support.module("terminal_theme_switch.config").config_path()
+
+    def write_config(self, text):
+        support.write(self.config_path, text)
+
+    def test_disabled_adapter_is_not_applied(self):
+        ini = self.core.keypirinha_config_file()
+        support.write(
+            ini, "[gui]\ntheme = Old\n[terminal-theme-switch]\ndark = D\nlight = L\n"
+        )
+        self.write_config("[integrations.keypirinha]\nenabled = false\n")
+        self.core.refresh("light")
+        self.assertEqual(ini.read_bytes().splitlines()[1], b"theme = Old")
+
+    def test_theme_names_come_from_config(self):
+        support.write(
+            self.core.yazi_config_dir() / "theme.toml",
+            '[flavor]\ndark = "d"\nlight = "l"\n',
+        )
+        self.write_config('[theme]\ndark = "Vanta"\nlight = "Lauds"\n')
+        overlay = self.core.yazi_config_home("light")
+        self.assertIn(b'light = "Lauds"', (overlay / "theme.toml").read_bytes())
+
+    def test_per_app_override_wins(self):
+        support.write(
+            self.core.yazi_config_dir() / "theme.toml",
+            '[flavor]\ndark = "d"\nlight = "l"\n',
+        )
+        self.write_config(
+            '[theme]\ndark = "Vanta"\nlight = "Lauds"\n'
+            '[theme.yazi]\ndark = "Catppuccin"\nlight = "Catppuccin-Latte"\n'
+        )
+        overlay = self.core.yazi_config_home("light")
+        self.assertIn(
+            b'light = "Catppuccin-Latte"', (overlay / "theme.toml").read_bytes()
+        )
+
+    def test_eilmeldung_crlf_survives_a_round_trip(self):
+        config_dir = self.core.eilmeldung_config_dir()
+        support.write(
+            config_dir / "config.toml",
+            '[theme]\r\nbase16_theme = "old"\r\nmode = "x"\r\n',
+        )
+        support.write(
+            config_dir / "terminal-theme-switch.toml",
+            'dark = "D"\nlight = "L"\n',
+        )
+        overlay = self.core.eilmeldung_config_home("dark")
+        self.assertEqual(
+            (overlay / "config.toml").read_bytes(),
+            b'[theme]\r\nbase16_theme = "D"\r\nmode = "x"\r\n',
         )
 
 

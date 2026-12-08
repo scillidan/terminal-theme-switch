@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from ..state import replace_dir, replace_with_retry, write_text
-from ..text import read_theme_pair, theme_toml
+from ..text import read_raw, read_theme_pair, theme_toml
 from . import Adapter
 
 SWITCH_FILE = "terminal-theme-switch.toml"
@@ -23,7 +23,7 @@ def config_dir():
     return home
 
 
-def config_home(state_dir, appearance=None):
+def config_home(state_dir, appearance=None, names=(None, None)):
     source = config_dir() / "config.toml"
     if not source.is_file():
         raise SystemExit(f"eilmeldung: cannot find {source}")
@@ -35,7 +35,9 @@ def config_home(state_dir, appearance=None):
         appearance = current(saved_mode())
     # Follow the dotfiles symlink so the sidecar stays next to the real file.
     real_dir = Path(os.path.realpath(source)).parent
-    dark, light = read_theme_pair(real_dir / SWITCH_FILE)
+    dark, light = names
+    if dark is None and light is None:
+        dark, light = read_theme_pair(real_dir / SWITCH_FILE)
     name = light if appearance == "light" else dark
     if not name:
         raise SystemExit(f"eilmeldung: set dark/light in {real_dir / SWITCH_FILE}")
@@ -44,7 +46,7 @@ def config_home(state_dir, appearance=None):
     overlay.mkdir(parents=True, exist_ok=True)
     target = overlay / "config.toml"
     temporary = target.with_name(f".{target.name}.{os.getpid()}.tmp")
-    write_text(temporary, theme_toml(source.read_text(encoding="utf-8"), name))
+    write_text(temporary, theme_toml(read_raw(source), name))
     replace_with_retry(temporary, target)
     themes = real_dir / "themes"
     if themes.is_dir():
@@ -61,7 +63,9 @@ class Eilmeldung(Adapter):
 
     def apply(self, ctx, appearance):
         try:
-            return config_home(ctx.state_dir, appearance)
+            return config_home(
+                ctx.state_dir, appearance, ctx.config.theme_pair(self.name)
+            )
         except (OSError, SystemExit):
             return None
 

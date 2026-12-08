@@ -12,10 +12,12 @@ from pathlib import Path
 from legacy.alacritty.alacritty import (
     ALACRITTY_SWITCH_FILE,
     ALACRITTY_THEMES_DIR,
+    USERHOME,
     alacritty_theme_source,
     sync_alacritty,
 )
 from terminal_theme_switch import appearance as _appearance
+from terminal_theme_switch import config as _config
 from terminal_theme_switch import state as _state
 from terminal_theme_switch import text as _text
 from terminal_theme_switch.adapters import Context as _Context
@@ -30,7 +32,6 @@ from terminal_theme_switch.paths import (
     LEGACY_STATE_FILE,
     STATE_DIR,
     STATE_FILE,
-    USERHOME,
 )
 
 MODES = _state.MODES
@@ -67,18 +68,24 @@ def current_appearance():
 
 
 def eilmeldung_config_home(appearance=None):
-    return _eilmeldung.config_home(STATE_DIR, appearance)
+    return _eilmeldung.config_home(
+        STATE_DIR, appearance, _config.load().theme_pair("eilmeldung")
+    )
 
 
 def sync_eilmeldung(appearance):
-    ctx = _Context(STATE_DIR)
+    ctx = _Context(STATE_DIR, _config.load())
     if not _eilmeldung_adapter.detect(ctx):
         return None
     return _eilmeldung_adapter.apply(ctx, appearance)
 
 
 def yazi_config_home(appearance=None):
-    return _yazi.config_home(STATE_DIR, appearance)
+    return _yazi.config_home(STATE_DIR, appearance, _config.load().theme_pair("yazi"))
+
+
+def sync_keypirinha(appearance):
+    return _keypirinha.sync(appearance, _config.load().theme_pair("keypirinha"))
 
 
 def main():

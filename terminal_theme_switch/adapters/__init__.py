@@ -12,9 +12,9 @@ import pkgutil
 class Context:
     """Everything an adapter may touch, passed in rather than imported."""
 
-    def __init__(self, state_dir, run=None):
+    def __init__(self, state_dir, config):
         self.state_dir = state_dir
-        self.run = run
+        self.config = config
 
 
 class Adapter:

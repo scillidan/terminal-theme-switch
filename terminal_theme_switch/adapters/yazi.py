@@ -4,8 +4,8 @@ import os
 import shutil
 from pathlib import Path
 
-from ..state import replace_dir
-from ..text import flavor_names, flavor_theme
+from ..state import replace_dir, replace_with_retry, write_text
+from ..text import flavor_names, flavor_theme, read_raw
 from . import Adapter
 
 COPIED = ("yazi.toml", "keymap.toml", "init.lua", "package.toml")
@@ -18,11 +18,11 @@ def config_dir():
     return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "yazi"
 
 
-def config_home(state_dir, appearance=None):
+def config_home(state_dir, appearance=None, names=(None, None)):
     config = config_dir()
     theme_file = config / "theme.toml"
     try:
-        theme_text = theme_file.read_text(encoding="utf-8")
+        theme_text = read_raw(theme_file)
     except OSError as exc:
         raise SystemExit(f"yazi: cannot read {theme_file}: {exc}")
 
@@ -32,6 +32,8 @@ def config_home(state_dir, appearance=None):
 
         appearance = current(saved_mode())
     light, dark = flavor_names(theme_text)
+    if names[0] is not None or names[1] is not None:
+        dark, light = names
     flavor = light if appearance == "light" else dark
     if not flavor:
         flavor = dark or light
@@ -48,9 +50,10 @@ def config_home(state_dir, appearance=None):
         source = config / name
         if source.is_file():
             shutil.copy2(source, overlay / name)
-    (overlay / "theme.toml").write_text(
-        flavor_theme(theme_text, flavor), encoding="utf-8"
-    )
+    target = overlay / "theme.toml"
+    temporary = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+    write_text(temporary, flavor_theme(theme_text, flavor))
+    replace_with_retry(temporary, target)
     return overlay
 
 
@@ -61,7 +64,7 @@ class Yazi(Adapter):
         return (config_dir() / "theme.toml").is_file()
 
     def apply(self, ctx, appearance):
-        return config_home(ctx.state_dir, appearance)
+        return config_home(ctx.state_dir, appearance, ctx.config.theme_pair(self.name))
 
 
 ADAPTER = Yazi()

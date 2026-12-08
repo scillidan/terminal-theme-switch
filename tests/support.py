@@ -81,6 +81,11 @@ def sandbox_core():
         yield root, load_core()
 
 
+def module(name):
+    """A package module loaded by the most recent load_core()."""
+    return sys.modules[name]
+
+
 def write(path, text, newline=""):
     """Write exact bytes-in-text; newline="" disables platform translation."""
     path.parent.mkdir(parents=True, exist_ok=True)
