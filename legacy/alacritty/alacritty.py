@@ -21,18 +21,25 @@ ALACRITTY_THEMES_DIR = (
 ALACRITTY_SWITCH_FILE = ALACRITTY_THEMES_DIR / "terminal-theme-switch.toml"
 
 
-def alacritty_theme_source(appearance):
+def alacritty_theme_source(appearance, names=None):
+    """Theme file for an appearance.
+
+    ``names`` is (dark, light) from themes.toml; without it the old sidecar
+    next to the themes is used, which is what the parked setup relied on.
+    """
     if appearance not in ("dark", "light"):
         raise ValueError(f"unknown appearance: {appearance}")
-    dark, light = read_theme_pair(ALACRITTY_SWITCH_FILE)
+    dark, light = names or (None, None)
+    if dark is None and light is None:
+        dark, light = read_theme_pair(ALACRITTY_SWITCH_FILE)
     name = light if appearance == "light" else dark
     if not name:
-        raise SystemExit(f"alacritty: set dark/light in {ALACRITTY_SWITCH_FILE}")
+        raise SystemExit(f"alacritty: set [themes.alacritty] dark/light in themes.toml")
     return ALACRITTY_THEMES_DIR / name
 
 
-def sync_alacritty(appearance):
-    source = alacritty_theme_source(appearance)
+def sync_alacritty(appearance, names=None):
+    source = alacritty_theme_source(appearance, names)
     if not source.is_file():
         raise SystemExit(f"alacritty: cannot find theme source {source}")
     target = STATE_DIR / "alacritty.toml"

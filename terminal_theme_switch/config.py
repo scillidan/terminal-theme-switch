@@ -1,9 +1,19 @@
-"""config.toml: the one place mode, theme names and switches live.
+"""themes/config.toml: one flat file that says which themes are on.
 
 Location: $TERMINAL_THEME_SWITCH_CONFIG, else
-$XDG_CONFIG_HOME/terminal-theme-switch/config.toml, else
-~/.config/terminal-theme-switch/config.toml. No platform-specific branch: the
-file belongs with your dotfiles, not in an application data directory.
+$XDG_CONFIG_HOME/themes/config.toml, else ~/.config/themes/config.toml. It
+belongs with your dotfiles, next to starship.toml, not in application data.
+
+    version = 1
+    mode = "system"                # system | dark | light
+    disabled = ["alacritty"]       # integrations that must not run
+
+    [themes]
+    dark = "flexoki-dark"
+    light = "flexoki-light"
+
+    [themes.yazi]                  # optional per-app override
+    dark = "catppuccin-mocha"
 
 Absent config means "legacy": the mode comes from the old state file and theme
 names come from each app's own sidecar. Both fallbacks are documented in the
@@ -19,14 +29,15 @@ from .text import ensure_toml, read_raw, read_toml, set_keys
 
 EMPTY = (None, None)
 
+DEFAULT = 'version = 1\n\nmode = "system"\n'
+
 
 def config_path():
-    """Config lives under ~ by default; TERMINAL_THEME_SWITCH_CONFIG wins."""
     override = os.environ.get("TERMINAL_THEME_SWITCH_CONFIG")
     if override:
         return Path(override)
     base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-    return base / "terminal-theme-switch" / "config.toml"
+    return base / "themes" / "config.toml"
 
 
 class Config:
@@ -36,17 +47,17 @@ class Config:
 
     @property
     def mode(self):
-        mode = self.data.get("core", {}).get("mode")
+        mode = self.data.get("mode")
         return mode if mode in MODES else saved_mode()
 
     def integration_enabled(self, name):
-        entry = self.data.get("integrations", {}).get(name)
-        return not (isinstance(entry, dict) and entry.get("enabled") is False)
+        disabled = self.data.get("disabled") or []
+        return not (isinstance(disabled, list) and name in disabled)
 
     def theme_pair(self, app):
-        """(dark, light) for one app: its own table first, then [theme]."""
-        theme = self.data.get("theme", {})
-        for table in (theme.get(app), theme):
+        """(dark, light) for one app: [themes.<app>] first, then [themes]."""
+        themes = self.data.get("themes", {})
+        for table in (themes.get(app), themes):
             if isinstance(table, dict):
                 dark, light = table.get("dark"), table.get("light")
                 if isinstance(dark, str) or isinstance(light, str):
@@ -57,14 +68,14 @@ class Config:
         return EMPTY
 
     def set_mode(self, mode):
-        """Write [core] mode, keeping every other line of the file."""
+        """Write the top-level mode key, keeping every other line."""
         if mode not in MODES:
             raise ValueError(f"unknown mode: {mode}")
         try:
             text = read_raw(self.path)
         except OSError:
-            text = 'version = 1\n\n[core]\nmode = "system"\n'
-        updated = ensure_toml(set_keys(text, "core", {"mode": mode}), str(self.path))
+            text = DEFAULT
+        updated = ensure_toml(set_keys(text, None, {"mode": mode}), str(self.path))
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.path.with_name(f".{self.path.name}.{os.getpid()}.tmp")
         write_text(temporary, updated)

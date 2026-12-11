@@ -59,7 +59,7 @@ class TestEntry(EntryTestCase):
 
     def test_mode_argument_writes_config_and_applies(self):
         self.assertEqual(self.call("light"), "")
-        self.assertEqual(self.config_data()["core"]["mode"], "light")
+        self.assertEqual(self.config_data()["mode"], "light")
         self.assertEqual(self.stored()["mode"], "light")
         self.assertEqual(self.stored()["appearance"], "light")
 
@@ -70,13 +70,13 @@ class TestEntry(EntryTestCase):
         self.assertEqual(self.stored()["mode"], "light")
         self.call("cycle")
         self.assertEqual(self.stored()["mode"], "system")
-        self.assertEqual(self.config_data()["core"]["mode"], "system")
+        self.assertEqual(self.config_data()["mode"], "system")
 
     def test_cycle_keeps_other_config_lines(self):
         path = self.config.config_path()
         support.write(
             path,
-            '# keep\n[core]\nmode = "dark"\n\n[theme]\ndark = "vanta"\n',
+            '# keep\nmode = "dark"\n\n[themes]\ndark = "vanta"\n',
         )
         self.call("cycle")
         after = path.read_text(encoding="utf-8")

@@ -15,7 +15,7 @@ package with one entry point, file-based state, and adapters you can delete.
 every adapter that is enabled and detects its app:
 
 ```
-config.toml ──> core.apply() ──> state.json / appearance / state.env / state.cmd
+themes.toml ──> core.apply() ──> state.json / appearance / state.env / state.cmd
                      │
                      └──> adapters: yazi, zellij, eilmeldung (+ any you add)
 ```
@@ -33,9 +33,9 @@ launcher parses a subprocess any more.
 Paths:
 
 - state: `%LOCALAPPDATA%\terminal-theme-switch` / `$XDG_STATE_HOME/terminal-theme-switch`
-- config: `~/.config/terminal-theme-switch/config.toml` (`$XDG_CONFIG_HOME`
-  when set, `$TERMINAL_THEME_SWITCH_CONFIG` to override the file). It is a
-  dotfile: repository-tracked, not stored in application data.
+- config: `~/.config/themes/config.toml` (`$XDG_CONFIG_HOME` when set,
+  `$TERMINAL_THEME_SWITCH_CONFIG` to override the file). It is a dotfile,
+  not application data.
 
 ## Requirements
 
@@ -58,35 +58,30 @@ and each of those writes only a file it generated or a single key it owns.
 
 ## Configure
 
-Copy `config.example.toml` to `~/.config/terminal-theme-switch/config.toml`
-(or point `TERMINAL_THEME_SWITCH_CONFIG` at it, or keep it in your dotfiles and
+Copy `config.example.toml` to `~/.config/themes/config.toml` (or point
+`TERMINAL_THEME_SWITCH_CONFIG` at it, or keep `themes/` in your dotfiles and
 junction that directory, as with any other XDG config).
 
 ```toml
 version = 1
-
-[core]
 mode = "system"            # system | dark | light
+disabled = ["alacritty"]   # integrations that must not run
 
-[theme]
+[themes]
 dark  = "vanta"
 light = "lauds"
 
-[integrations]
-# [integrations.yazi]
-# enabled = false
-
-[integrations.alacritty]
-enabled = false            # reserved; ported separately
+# [themes.yazi]            # optional per-app override
+# dark = "catppuccin-mocha"
 ```
 
-- `[theme]` is the single source of truth for names. Per-app overrides are
-  optional: `[theme.yazi] dark = "…"`, `[theme.eilmeldung] light = "…"`.
-  Any key you leave out falls back to `[theme]`.
-- An adapter runs only when its section is absent or `enabled = true`, **and**
-  its `detect()` finds the app. Absence of `[integrations.<name>]` means auto.
-- Deleting the config file is safe: the mode falls back to the old state file
-  and theme names to each app's own sidecar. See *Legacy fallbacks* below.
+- `[themes]` is the single source of truth for names. Per-app overrides are
+  optional (`[themes.yazi]`, `[themes.eilmeldung]`); any key you leave out
+  falls back to `[themes]`.
+- An adapter runs when its name is not in `disabled`, **and** its `detect()`
+  finds the app.
+- Deleting the file is safe: the mode falls back to the old state file and
+  theme names to each app's own sidecar. See *Legacy fallbacks* below.
 
 ## What each integration reads
 
@@ -151,7 +146,7 @@ python diagnose.py
 ```
 repo: /home/you/src/terminal-theme-switch
 python: 3.12.10 (posix)
-config_file: /home/you/.config/terminal-theme-switch/config.toml (present)
+config_file: /home/you/.config/themes/config.toml (present)
 config_mode: system
 theme: dark='vanta' light='lauds'
 state_dir: /home/you/.local/state/terminal-theme-switch (present)
@@ -175,7 +170,7 @@ zellij binary: /usr/bin/zellij
 
 Two steps, no core edit:
 
-1. Delete its `[integrations.<name>]` section (or set `enabled = false`).
+1. Add its name to `disabled` in `themes.toml`.
 2. Delete `terminal_theme_switch/adapters/<name>.py`.
 
 Adapters are discovered by scanning the package, so a missing file is simply a
@@ -227,14 +222,15 @@ Alacritty support (code, launchers, the private `$USERHOME/Share/dotfiles`
 layout) lives in [`legacy/alacritty/`](legacy/alacritty/README.md). It is not
 registered and not tested. The README there lists what a standalone port needs:
 a fixed `general.import` path plus `live_config_reload`, and theme files
-generated from `[theme]` instead of the private dotfiles path.
+generated from `[themes]` instead of the private dotfiles path.
 
-`[integrations.alacritty] enabled = false` stays in the example config as a
-placeholder.
+`disabled = ["alacritty"]` stays in the example config as a placeholder, and
+`bin/alacritty-theme` in that directory is a bridge that keeps an existing
+`alacritty-boot` working until the port lands.
 
 ## Legacy fallbacks (one release)
 
-Without `config.toml`:
+Without `themes.toml`:
 
 - the mode comes from the old two-line state file (`state`, then
   `terminal-theme/state`);

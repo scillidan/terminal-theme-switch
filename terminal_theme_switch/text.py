@@ -51,27 +51,51 @@ def flavor_names(theme_text):
     )
 
 
+def _is_header(line):
+    stripped = line.strip()
+    return stripped.startswith("[") and stripped.endswith("]")
+
+
+def _find_region(lines, section):
+    """Body range of [section]; section=None means the top-level region.
+
+    Returns (start, end, missing). Missing sections return the insertion point
+    instead, which for the top level is just before the first header.
+    """
+    first_header = next(
+        (index for index, line in enumerate(lines) if _is_header(line)), len(lines)
+    )
+    if section is None:
+        return 0, first_header, False
+    wanted = f"[{section.lower()}]"
+    for index, line in enumerate(lines):
+        if not _is_header(line):
+            continue
+        if line.strip().lower() == wanted:
+            end = next(
+                (
+                    other
+                    for other in range(index + 1, len(lines))
+                    if _is_header(lines[other])
+                ),
+                len(lines),
+            )
+            return index + 1, end, False
+    return first_header, first_header, True
+
+
 def set_keys(text, section, values, quote='"', duplicates="raise"):
     """Rewrite keys of [section] in place, keeping every other line.
 
-    Creates the section when absent. ``quote=""`` writes bare values.
+    ``section=None`` targets top-level keys. ``quote=""`` writes bare values.
     ``duplicates="raise"`` refuses to touch a file that already repeats a key
     we are about to write, instead of leaving one of the two values effective.
     """
     newline = newline_of(text)
     lines = text.splitlines()
-    header = None
-    end = len(lines)
-    for index, line in enumerate(lines):
-        stripped = line.strip()
-        if stripped.startswith("[") and stripped.endswith("]"):
-            if header is not None:
-                end = index
-                break
-            if stripped.lower() == f"[{section.lower()}]":
-                header = index
+    start, end, missing = _find_region(lines, section)
 
-    if header is None:
+    if missing:
         lines.append("")
         lines.append(f"[{section}]")
         lines.extend(f"{key} = {quote}{value}{quote}" for key, value in values.items())
@@ -79,25 +103,28 @@ def set_keys(text, section, values, quote='"', duplicates="raise"):
 
     pending = dict(values)
     replaced = set()
-    dropped = set()
-    last_touched = header
-    for index in range(header + 1, end):
-        match = re.match(r"(\s*)([A-Za-z0-9_.-]+)\s*=", lines[index])
+    out = []
+    insert_after = 0 if section is not None else None
+    for index in range(start, end):
+        line = lines[index]
+        match = re.match(r"(\s*)([A-Za-z0-9_.-]+)\s*=", line)
         if not match or match.group(2) not in values:
+            out.append(line)
             continue
         key = match.group(2)
         if key in replaced:
             if duplicates == "raise":
                 raise ValueError(f"duplicate [{section}] {key}")
-            dropped.add(index)
             continue
         replaced.add(key)
-        last_touched = index
-        lines[index] = f"{match.group(1)}{key} = {quote}{pending.pop(key)}{quote}"
+        out.append(f"{match.group(1)}{key} = {quote}{pending.pop(key)}{quote}")
+        insert_after = len(out)
 
-    kept = [line for index, line in enumerate(lines) if index not in dropped]
-    missing = [f"{key} = {quote}{value}{quote}" for key, value in pending.items()]
-    kept[last_touched + 1 : last_touched + 1] = missing
+    if insert_after is None:
+        insert_after = len(out)
+    missing_lines = [f"{key} = {quote}{value}{quote}" for key, value in pending.items()]
+    body = out[:insert_after] + missing_lines + out[insert_after:]
+    kept = lines[:start] + body + lines[end:]
     return newline.join(kept).rstrip() + newline
 
 

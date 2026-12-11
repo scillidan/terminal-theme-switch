@@ -1,36 +1,24 @@
-# terminal-theme-switch configuration.
+# themes/config.toml - one flat file, kept with your dotfiles.
 #
 # Path: $TERMINAL_THEME_SWITCH_CONFIG, else
-#       $XDG_CONFIG_HOME/terminal-theme-switch/config.toml, else
-#       ~/.config/terminal-theme-switch/config.toml
-# Keep it in your dotfiles: it is a config file, not application data.
+#       $XDG_CONFIG_HOME/themes/config.toml, else ~/.config/themes/config.toml
 #
 # Without this file the tool still works: the mode comes from the old state
 # file and each app's own sidecar / [flavor] table supplies theme names.
 
 version = 1
+mode = "system"                # system | dark | light
+disabled = ["alacritty"]       # integrations that must not run
 
-[core]
-mode = "system"            # system | dark | light
-# state stays in LOCALAPPDATA / XDG_STATE_HOME
-
-[theme]
-dark  = "vanta"
+[themes]
+dark = "vanta"
 light = "lauds"
 
-# Per-app override, optional. Any key you leave out falls back to [theme].
-# [theme.yazi]
+# Per-app override, optional. Any key you leave out falls back to [themes].
+# [themes.yazi]
 # dark = "catppuccin-mocha"
 
-[integrations]
-# Everything is ON by default. An adapter runs only when BOTH:
-#   (a) enabled is not explicitly false, AND
-#   (b) its detect() says the app/config is actually present.
-# Absence of an [integrations.<name>] section therefore means "auto".
-#
-# To retire one integration: delete its section here and delete
-# terminal_theme_switch/adapters/<name>.py. Nothing in the core changes.
-# Keypirinha was retired exactly that way; see legacy/keypirinha/.
-
-[integrations.alacritty]
-enabled = false            # reserved; ported separately, see legacy/alacritty/
+# Alacritty is parked; this only feeds the legacy bridge until the port.
+# [themes.alacritty]
+# dark = "dark.toml"
+# light = "light.toml"

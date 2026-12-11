@@ -37,7 +37,7 @@ def main():
     print(f"repo: {HERE}")
     print(f"python: {sys.version.split()[0]} ({os.name})")
     print(f"config_file: {cfg.path} ({present(cfg.path)})")
-    print(f"config_mode: {cfg.data.get('core', {}).get('mode')}")
+    print(f"config_mode: {cfg.data.get('mode')}")
     print(f"theme: dark={cfg.theme_pair('')[0]!r} light={cfg.theme_pair('')[1]!r}")
     print(f"state_dir: {STATE_DIR} ({present(STATE_DIR)})")
     print(f"state_file: {STATE_FILE} ({present(STATE_FILE)})")

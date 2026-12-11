@@ -91,9 +91,7 @@ class TestApply(ApplyTestCase):
             self.yazi.config_dir() / "theme.toml",
             '[flavor]\ndark = "d"\nlight = "l"\n',
         )
-        support.write(
-            self.config.config_path(), "[integrations.yazi]\nenabled = false\n"
-        )
+        support.write(self.config.config_path(), 'disabled = ["yazi"]\n')
         self.core.apply("light")
         self.assertFalse((self.state_dir / "yazi").exists())
 
@@ -104,7 +102,7 @@ class TestApply(ApplyTestCase):
         )
         support.write(
             self.config.config_path(),
-            '[theme]\ndark = "Vanta"\nlight = "Lauds"\n',
+            '[themes]\ndark = "Vanta"\nlight = "Lauds"\n',
         )
         self.core.apply("light")
         theme = self.state_dir / "yazi" / "light" / "theme.toml"
@@ -117,8 +115,8 @@ class TestApply(ApplyTestCase):
         )
         support.write(
             self.config.config_path(),
-            '[theme]\ndark = "Vanta"\nlight = "Lauds"\n'
-            '[theme.yazi]\ndark = "Catppuccin"\nlight = "Catppuccin-Latte"\n',
+            '[themes]\ndark = "Vanta"\nlight = "Lauds"\n'
+            '[themes.yazi]\ndark = "Catppuccin"\nlight = "Catppuccin-Latte"\n',
         )
         self.core.apply("light")
         theme = self.state_dir / "yazi" / "light" / "theme.toml"
