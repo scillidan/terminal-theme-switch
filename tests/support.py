@@ -26,6 +26,8 @@ _ENV_KEYS = (
     "XDG_CONFIG_HOME",
     "SCOOP",
     "USERHOME",
+    "TERMINAL_THEME_SWITCH_CONFIG",
+    "TERMINAL_THEME_SWITCH_HOME",
 )
 
 
@@ -46,6 +48,8 @@ def sandbox():
             XDG_STATE_HOME=str(root / "state"),
             XDG_CONFIG_HOME=str(root / "config"),
             SCOOP=str(root / "scoop"),
+            TERMINAL_THEME_SWITCH_CONFIG="",
+            TERMINAL_THEME_SWITCH_HOME="",
         )
         try:
             yield root

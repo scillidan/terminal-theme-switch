@@ -1,7 +1,9 @@
 """config.toml loading, defaults and the integration switch."""
 
+import os
 import tomllib
 import unittest
+from pathlib import Path
 
 import support
 
@@ -48,6 +50,33 @@ class TestDefaults(ConfigTestCase):
         with self.assertRaises(SystemExit) as raised:
             self.config_module.load()
         self.assertIn(str(path), str(raised.exception))
+
+
+class TestConfigPath(ConfigTestCase):
+    def test_lives_under_xdg_config_home(self):
+        self.assertEqual(
+            self.config_module.config_path(),
+            self.root / "config" / "terminal-theme-switch" / "config.toml",
+        )
+
+    def test_env_override_wins(self):
+        target = self.root / "custom" / "tts.toml"
+        os.environ["TERMINAL_THEME_SWITCH_CONFIG"] = str(target)
+        self.addCleanup(os.environ.pop, "TERMINAL_THEME_SWITCH_CONFIG", None)
+        self.assertEqual(self.config_module.config_path(), target)
+
+    def test_falls_back_to_dot_config(self):
+        saved = os.environ.pop("XDG_CONFIG_HOME")
+        self.addCleanup(os.environ.__setitem__, "XDG_CONFIG_HOME", saved)
+        self.assertEqual(
+            self.config_module.config_path(),
+            Path.home() / ".config" / "terminal-theme-switch" / "config.toml",
+        )
+
+    def test_appdata_is_never_used(self):
+        saved = os.environ.pop("XDG_CONFIG_HOME")
+        self.addCleanup(os.environ.__setitem__, "XDG_CONFIG_HOME", saved)
+        self.assertNotIn("Roaming", str(self.config_module.config_path()))
 
 
 class TestIntegrations(ConfigTestCase):

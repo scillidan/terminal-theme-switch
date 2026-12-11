@@ -33,7 +33,9 @@ launcher parses a subprocess any more.
 Paths:
 
 - state: `%LOCALAPPDATA%\terminal-theme-switch` / `$XDG_STATE_HOME/terminal-theme-switch`
-- config: `%APPDATA%\terminal-theme-switch\config.toml` / `$XDG_CONFIG_HOME/terminal-theme-switch/config.toml`
+- config: `~/.config/terminal-theme-switch/config.toml` (`$XDG_CONFIG_HOME`
+  when set, `$TERMINAL_THEME_SWITCH_CONFIG` to override the file). It is a
+  dotfile: repository-tracked, not stored in application data.
 
 ## Requirements
 
@@ -56,7 +58,9 @@ and each of those writes only a file it generated or a single key it owns.
 
 ## Configure
 
-Copy `config.example.toml` to the config path above.
+Copy `config.example.toml` to `~/.config/terminal-theme-switch/config.toml`
+(or point `TERMINAL_THEME_SWITCH_CONFIG` at it, or keep it in your dotfiles and
+junction that directory, as with any other XDG config).
 
 ```toml
 version = 1
@@ -111,6 +115,16 @@ python -m terminal_theme_switch.core system|dark|light
 ```
 
 `bin/terminal-theme-switch` (and `.cmd`) is a three-line wrapper for it.
+
+Both Lua integrations accept `opts.home` in `setup()` and call that wrapper by
+absolute path, so the package does not need to be on `PATH` for the terminal or
+the editor. A dotfiles config sets it to the checkout:
+
+```lua
+theme.setup(config, { dark = "vanta", light = "lauds" }, { home = "…/terminal-theme-switch" })
+```
+
+`TERMINAL_THEME_SWITCH_HOME` is the environment fallback for the same value.
 
 - **WezTerm** (`integrations/wezterm.lua`): `update-status` and
   `window-config-reloaded` compare the applied appearance with the window's own

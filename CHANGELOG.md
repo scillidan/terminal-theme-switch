@@ -18,6 +18,12 @@ Rewritten around one entry point, file-based state and deletable adapters.
 
 ### Changed
 
+- `config.toml` lives under `~/.config` (or `$XDG_CONFIG_HOME`, or
+  `$TERMINAL_THEME_SWITCH_CONFIG`) instead of application data, so it can be
+  kept in dotfiles.
+- Lua integrations load the package from `opts.home` /
+  `TERMINAL_THEME_SWITCH_HOME` and call the wrapper by absolute path; no
+  `PATH` dependency, no `path` subcommand.
 - Parsers use `tomllib`; rewrites use one line-based writer that keeps
   comments, ordering and CRLF.
 - `system` mode follows the OS probe with no WezTerm running. WezTerm is an
@@ -51,4 +57,6 @@ Rewritten around one entry point, file-based state and deletable adapters.
 
 - Alacritty: code and launchers moved to `legacy/alacritty/`, untested and
   unregistered, pending a standalone port with a fixed `general.import` path
-  and `live_config_reload`.
+  and `live_config_reload`. `legacy/alacritty/bin/alacritty-theme` still works
+  as a bridge (it reads the generated state and prints nothing), so an existing
+  `alacritty-boot.cmd` keeps launching with a theme.

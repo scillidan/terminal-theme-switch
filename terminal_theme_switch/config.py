@@ -1,5 +1,10 @@
 """config.toml: the one place mode, theme names and switches live.
 
+Location: $TERMINAL_THEME_SWITCH_CONFIG, else
+$XDG_CONFIG_HOME/terminal-theme-switch/config.toml, else
+~/.config/terminal-theme-switch/config.toml. No platform-specific branch: the
+file belongs with your dotfiles, not in an application data directory.
+
 Absent config means "legacy": the mode comes from the old state file and theme
 names come from each app's own sidecar. Both fallbacks are documented in the
 README for one release.
@@ -16,10 +21,11 @@ EMPTY = (None, None)
 
 
 def config_path():
-    if os.name == "nt":
-        base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
-    else:
-        base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    """Config lives under ~ by default; TERMINAL_THEME_SWITCH_CONFIG wins."""
+    override = os.environ.get("TERMINAL_THEME_SWITCH_CONFIG")
+    if override:
+        return Path(override)
+    base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
     return base / "terminal-theme-switch" / "config.toml"
 
 

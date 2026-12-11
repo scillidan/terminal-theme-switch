@@ -1,21 +1,34 @@
 -- WezTerm integration for terminal-theme-switch.
 --
--- This file reads the generated state files and calls the one internal entry
--- point. It never parses stdout.
+-- Reads the generated state files and calls the one internal entry point. It
+-- never parses stdout. Pass opts.home in setup() so no PATH lookup is needed.
 local wezterm = require("wezterm")
 
 local M = {}
 
 local dark_scheme
 local light_scheme
+local runner
+
+local is_windows = wezterm.target_triple == "x86_64-pc-windows-msvc"
 
 local state_root
-if wezterm.target_triple == "x86_64-pc-windows-msvc" then
+if is_windows then
 	state_root = os.getenv("LOCALAPPDATA") or (os.getenv("USERPROFILE") .. "\\AppData\\Local")
 else
 	state_root = os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")
 end
 local state_dir = state_root .. "/terminal-theme-switch"
+
+local function runner_from(home)
+	if not home or home == "" then
+		return nil
+	end
+	if is_windows then
+		return ((home .. "/bin/terminal-theme-switch.cmd"):gsub("/", "\\"))
+	end
+	return home .. "/bin/terminal-theme-switch"
+end
 
 local function read_appearance()
 	local file = io.open(state_dir .. "/appearance", "r")
@@ -50,10 +63,10 @@ local function read_mode()
 end
 
 local function command_args(...)
-	if wezterm.target_triple == "x86_64-pc-windows-msvc" then
-		return { "cmd.exe", "/c", "terminal-theme-switch", ... }
+	if is_windows then
+		return { "cmd.exe", "/c", runner or "terminal-theme-switch", ... }
 	end
-	return { "terminal-theme-switch", ... }
+	return { runner or "terminal-theme-switch", ... }
 end
 
 local function run(...)
@@ -98,8 +111,10 @@ local function cycle(window)
 	sync(window)
 end
 
-function M.setup(config, schemes)
+function M.setup(config, schemes, opts)
 	schemes = schemes or {}
+	opts = opts or {}
+	runner = opts.runner or runner_from(opts.home)
 	dark_scheme, light_scheme = schemes.dark, schemes.light
 	if not dark_scheme or not light_scheme then
 		wezterm.log_error(

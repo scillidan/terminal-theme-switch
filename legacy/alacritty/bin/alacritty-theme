@@ -1,3 +1,10 @@
 #!/bin/sh
-theme=$(terminal-theme-switch alacritty) || exit 1
+# Parked Alacritty bridge: prints nothing, launches Alacritty with the theme
+# file the legacy adapter generated. Replaced by the standalone port.
+self=$0
+if [ -L "$self" ]; then
+    self=$(readlink -f "$self")
+fi
+root=$(CDPATH= cd -- "$(dirname -- "$self")/../../.." && pwd)
+theme=$(PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" python3 -m legacy.alacritty.apply) || exit 1
 exec alacritty --option="general.import=['$theme']" "$@"

@@ -1,8 +1,9 @@
 # terminal-theme-switch configuration.
 #
-# Windows: %APPDATA%\terminal-theme-switch\config.toml
-# Linux:   $XDG_CONFIG_HOME/terminal-theme-switch/config.toml
-#          (or ~/.config/terminal-theme-switch/config.toml)
+# Path: $TERMINAL_THEME_SWITCH_CONFIG, else
+#       $XDG_CONFIG_HOME/terminal-theme-switch/config.toml, else
+#       ~/.config/terminal-theme-switch/config.toml
+# Keep it in your dotfiles: it is a config file, not application data.
 #
 # Without this file the tool still works: the mode comes from the old state
 # file and each app's own sidecar / [flavor] table supplies theme names.
